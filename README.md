@@ -15,7 +15,7 @@ Project aims to predict future PM10 concetration based on historical and future 
 ├── data
 │   ├── cleaned        <- Cleaned, combined data (1 step afterr raw).
 │   ├── processed      <- The final, canonical data sets for modeling.
-|   ├── feature        <- Features created based on configurations 
+|   ├── feature        <- Features created based on configurations
 |   |                        `feature_{featore config hash}_data_{data config hasg}.`
 │   └── raw            <- The original, immutable data dump.
 |

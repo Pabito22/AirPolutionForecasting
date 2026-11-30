@@ -168,29 +168,69 @@ class FeatureConfig(SavedConfigMixin):
     keep_cols: list[str] = field(default_factory=list)
     cos_sin_cols: dict[str, float] = field(default_factory=dict)
 
+    @property
+    def output_cols(self) -> list[str]:
+        """Columns present in the file created by the feature creation step.
+
+        Includes ``keep_cols`` and the generated ``sin_``/``cos_`` columns.
+        """
+        return [
+            *self.keep_cols,
+            *(f"{p}_{c}" for c in self.cos_sin_cols for p in ("sin", "cos")),
+        ]
+
     @classmethod
     def load_config(cls, config_path: Path = CONFIG_PATH) -> "FeatureConfig":
         with config_path.open("r", encoding="utf-8") as conf_file:
             yaml_config: dict[str, Any] = yaml.safe_load(conf_file)
         try:
-            feature_config = yaml_config["feature"]
-            dataset_config = yaml_config["dataset"]
-
-            keep_cols = feature_config.get("keep_cols", [])
-            cos_sin_cols = feature_config.get("cos_sin_cols", {})
-            allowed_cols = set(dataset_config["column_mapping"].values())
-
-            cols_to_check = [*keep_cols, *cos_sin_cols.keys()]
-            invalid_cols = [c for c in cols_to_check if c not in allowed_cols]
-            if invalid_cols:
-                raise ValueError(
-                    f"Columns {invalid_cols} not present in "
-                    "dataset.column_mapping values!"
-                )
-            instance = cls(keep_cols=keep_cols, cos_sin_cols=cos_sin_cols)
-            instance.register_config("feature", feature_config)
-            return instance
+            feature_config = yaml_config["feature"] or {}
+            allowed_cols = set(yaml_config["dataset"]["column_mapping"].values())
         except (KeyError, TypeError, AttributeError) as error:
             raise ValueError(
                 "Invalid or incomplete feature configuration in YAML."
             ) from error
+
+        keep_cols = feature_config.get("keep_cols", [])
+        cos_sin_cols = feature_config.get("cos_sin_cols", {})
+
+        invalid_cols = [c for c in (*keep_cols, *cos_sin_cols) if c not in allowed_cols]
+        if invalid_cols:
+            raise ValueError(
+                f"Columns {invalid_cols} not present in dataset.column_mapping values!"
+            )
+
+        instance = cls(keep_cols=keep_cols, cos_sin_cols=cos_sin_cols)
+        instance.register_config("feature", feature_config)
+        return instance
+
+
+@dataclass
+class ScaleConfig(SavedConfigMixin):
+    """Configuration of the data scaling step.
+
+    Attributes:
+        no_scale (list[str]): Columns that are not scaled at all and are
+            passed unchanged to the next step of the pipeline.
+
+    Example:
+        >>> ScaleConfig(no_scale=["sin_hour", "cos_hour"])
+    """
+
+    no_scale: list[str] = field(default_factory=list)
+
+    @classmethod
+    def load_config(cls, config_path: Path = CONFIG_PATH) -> "ScaleConfig":
+        with config_path.open("r", encoding="utf-8") as conf_file:
+            yaml_config: dict[str, Any] = yaml.safe_load(conf_file)
+        try:
+            scale_config = yaml_config["scale"] or {}
+        except (KeyError, TypeError) as error:
+            raise ValueError(
+                "Invalid or incomplete scale configuration in YAML."
+            ) from error
+
+        no_scale = scale_config.get("no_scale", [])
+        instance = cls(no_scale=no_scale)
+        instance.register_config("scale", scale_config)
+        return instance

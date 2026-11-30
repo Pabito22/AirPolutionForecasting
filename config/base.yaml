@@ -38,3 +38,8 @@ feature:
   - "pm_10"
   cos_sin_cols:
     wind_speed: 360
+
+scalle:
+  no_scale:
+  - "time"
+  - "pm_10"
