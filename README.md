@@ -15,11 +15,15 @@ Project aims to predict future PM10 concetration based on historical and future 
 ├── data
 │   ├── cleaned        <- Cleaned, combined data (1 step afterr raw).
 │   ├── processed      <- The final, canonical data sets for modeling.
+|   ├── feature        <- Features created based on configurations 
+|   |                        `feature_{featore config hash}_data_{data config hasg}.`
 │   └── raw            <- The original, immutable data dump.
 |
 ├── eda
 │   ├── ts_correlation <- utils for aoutocorrelation and lagged correlation of covariates
 │   └── ts_stationarity <- utils for checking stationarity of time series
+|
+├── logs               <- configuration used for data creation (hashed names are used for created data)
 |
 ├── docs               <- A default mkdocs project; see www.mkdocs.org for details
 │
@@ -57,7 +61,10 @@ Project aims to predict future PM10 concetration based on historical and future 
     │   ├── data_validator.py    <- Validates weather data meets all criterria for good quality
     │   └── loader.py            <- Loads the data from the local csv file
     |
-    ├── features.py             <- Code to create features for modeling
+    ├── features             <- Code to create features for modeling
+    │   ├── __init__.py
+    │   ├── base_feature_creator.py    <- Base for all feature creators.
+    │   └── feature_creator.py            <- Feature Creation Orchestrator.
     │
     ├── pipeline.py             <- orchestrator for each of pipeline stepd (load, validate, split,..,predict,..)
     │
