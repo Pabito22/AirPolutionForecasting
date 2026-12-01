@@ -5,15 +5,22 @@ import pandas
 from loguru import logger
 
 from airpollutionforecasting.config import DatasetConfig, FeatureConfig, ScaleConfig
+from airpollutionforecasting.feature_transform.feature_transformers import (
+    BaseFeatureTransformer, 
+    MinMaxFeatureTransformer,
+    StandardFeatureTransformer,
+    PushForwardTransformer)
 
 
-class DataScaler:
+
+class FeatureTransformPipeline:
     """Orchestrator for data Scaling after fearure creation step."""
 
      # Maps a feature type to its creator class.
-    _scale_classes: dict[str, type[BaseFeatureCreator]] = {
-            "keep_cols": KeepColsCreator,
-            "cos_sin_cols": SinCosCreator,
+    _transform_classes: dict[str, type[BaseFeatureTransformer]] = {
+            "min_max": MinMaxFeatureTransformer,
+            "standard": StandardFeatureTransformer,
+            "push_forward": PushForwardTransformer,
         }
 
     def __init__(
@@ -42,7 +49,11 @@ class DataScaler:
         Path to the scaled data.
 
         """
-        logger.info("Scaling data!")
+        logger.info("Pipeline running on data!")
+        # for pipe in pipelines_in_config:
+        #   data = data[pipeline_cols]
+        #   data = pipe.transform(data)
+        #   result.concat(data)
 
         if self.feature_config.output_cols != feature_data.columns:
             raise ValueError(f"""feature_data cols do not match format expected by configuration
@@ -54,9 +65,6 @@ class DataScaler:
         
 
 
-        # TODO: implement the base scaler, no_scale_scaler
-        # TODO call no_scale_scaler
-        # TODO return scaled path
         # TODO update pipeline
 
         return Path("Silly path")

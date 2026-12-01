@@ -153,7 +153,7 @@ class StandardFeatureTransformer(BaseFeatureTransformer):
         if missing:
             raise ValueError(f"Columns missing from input data: {missing}")
 
-class MinMaxFeatureScaler(BaseFeatureTransformer):
+class MinMaxFeatureTransformer(BaseFeatureTransformer):
     """Scale columns to a given range, by default [0, 1].
 
     Thin wrapper around ``sklearn.preprocessing.MinMaxScaler`` that takes and
