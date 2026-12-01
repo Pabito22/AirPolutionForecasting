@@ -20,6 +20,7 @@ dependencies = [
     "pandas",
     "python-dotenv",
     "pyyaml>=6.0.3",
+    "scikit-learn>=1.9.1",
     "seaborn>=0.13.2",
     "statsmodels>=0.15.0",
     "tqdm",

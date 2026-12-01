@@ -10,6 +10,12 @@ from airpollutionforecasting.config import DatasetConfig, FeatureConfig, ScaleCo
 class DataScaler:
     """Orchestrator for data Scaling after fearure creation step."""
 
+     # Maps a feature type to its creator class.
+    _scale_classes: dict[str, type[BaseFeatureCreator]] = {
+            "keep_cols": KeepColsCreator,
+            "cos_sin_cols": SinCosCreator,
+        }
+
     def __init__(
         self,
         data_config: DatasetConfig,
@@ -42,8 +48,11 @@ class DataScaler:
             raise ValueError(f"""feature_data cols do not match format expected by configuration
                              {self.feature_config.config_hash}.""")
 
-        # TODO ensure that the scaled cols from config (Scale step) are were included in
-        # the feature output cols!
+        if self.feature_config.output_cols != self.scale_config.output_cols:
+            raise ValueError(f"""Feature ouput configuration does not match the 
+                        input expected by scaling configuration.""")
+        
+
 
         # TODO: implement the base scaler, no_scale_scaler
         # TODO call no_scale_scaler

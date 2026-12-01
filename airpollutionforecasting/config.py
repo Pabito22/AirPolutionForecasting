@@ -6,7 +6,7 @@ import yaml
 
 from dotenv import load_dotenv
 from loguru import logger
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from datetime import datetime
 from typing import Any
 
@@ -219,8 +219,19 @@ class ScaleConfig(SavedConfigMixin):
 
     no_scale: list[str] = field(default_factory=list)
 
+    @property
+    def output_cols(self) -> list[str]:
+        """Columns present in the file created by the scaling step.
+
+        Collects the columns from every attribute, in field order, without
+        duplicates.
+        """
+        cols = (col for f in fields(self) for col in getattr(self, f.name))
+        return list(dict.fromkeys(cols))
+
     @classmethod
     def load_config(cls, config_path: Path = CONFIG_PATH) -> "ScaleConfig":
+        """Load the data scaling configuration."""
         with config_path.open("r", encoding="utf-8") as conf_file:
             yaml_config: dict[str, Any] = yaml.safe_load(conf_file)
         try:
