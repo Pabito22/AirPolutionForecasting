@@ -6,6 +6,7 @@ from typing import Self
 import pandas
 from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.utils.validation import check_is_fitted
+from sklearn.preprocessing import StandardScaler
 
 
 class BaseFeatureTransformer(TransformerMixin, BaseEstimator, ABC):
@@ -86,3 +87,74 @@ class PushForwardTransformer(BaseFeatureTransformer):
                 "input_features do not match the column names seen during fit."
             )
         return list(input_features)
+
+from typing import Self
+
+import pandas
+from sklearn.preprocessing import StandardScaler
+from sklearn.utils.validation import check_is_fitted
+
+
+class StandardFeatureTransformer(BaseFeatureTransformer):
+    """Standardise columns to zero mean and unit variance.
+
+    Thin wrapper around ``sklearn.preprocessing.StandardScaler`` that takes and
+    returns DataFrames, keeping the index and column names.
+
+    Args:
+        with_mean: Centre the data before scaling.
+        with_std: Scale the data to unit variance.
+    """
+
+    def __init__(self, with_mean: bool = True, with_std: bool = True):
+        # Only store parameters (required by BaseEstimator.get_params / clone).
+        self.with_mean = with_mean
+        self.with_std = with_std
+
+    def fit(self, X: pandas.DataFrame, y: pandas.Series | None = None) -> Self:
+        """Learn mean and standard deviation of each column from ``X``.
+
+        Args:
+            X: Training data only, to avoid leakage.
+            y: Ignored, present for sklearn compatibility.
+
+        Returns:
+            The fitted transformer (``self``).
+        """
+        self.scaler_ = StandardScaler(
+            with_mean=self.with_mean, with_std=self.with_std
+        ).fit(X)
+        self.feature_names_in_ = list(X.columns)
+        return self
+
+    def transform(self, X: pandas.DataFrame) -> pandas.DataFrame:
+        """Standardise ``X`` using the statistics learned in ``fit``."""
+        self._check_columns(X)
+        values = self.scaler_.transform(X[self.feature_names_in_])
+        return pandas.DataFrame(values, index=X.index, columns=self.feature_names_in_)
+
+    def inverse_transform(self, X: pandas.DataFrame) -> pandas.DataFrame:
+        """Undo the scaling, e.g. to bring predictions back to original units."""
+        self._check_columns(X)
+        values = self.scaler_.inverse_transform(X[self.feature_names_in_])
+        return pandas.DataFrame(values, index=X.index, columns=self.feature_names_in_)
+
+    def get_feature_names_out(
+        self, input_features: list[str] | None = None
+    ) -> list[str]:
+        """Output names are identical to the input names."""
+        check_is_fitted(self, "feature_names_in_")
+        if input_features is None:
+            return list(self.feature_names_in_)
+        if list(input_features) != self.feature_names_in_:
+            raise ValueError(
+                "input_features do not match the column names seen during fit."
+            )
+        return list(input_features)
+
+    def _check_columns(self, X: pandas.DataFrame) -> None:
+        """Ensure the transformer is fitted and ``X`` has the fitted columns."""
+        check_is_fitted(self, ["scaler_", "feature_names_in_"])
+        missing = [c for c in self.feature_names_in_ if c not in X.columns]
+        if missing:
+            raise ValueError(f"Columns missing from input data: {missing}")
