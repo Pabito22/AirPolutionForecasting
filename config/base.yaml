@@ -39,7 +39,18 @@ feature:
   cos_sin_cols:
     wind_speed: 360
 
-scalle:
-  no_scale:
-  - "time"
-  - "pm_10"
+transformation_pipelines:
+  pipe_name1:
+    cols: [time, pm_10]
+    transformations:
+      standard:
+        with_mean: false
+      minmax:
+        feature_range: [0, 1]
+  pipe_name2:
+    cols: [something]
+    transformations:
+      robust:        # no params -> None -> {}
+
+  
+

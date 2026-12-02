@@ -1,4 +1,4 @@
-"""Orchestrator for data Scaling."""
+"""Orchestrator for Feature Transformation."""
 
 from pathlib import Path
 import pandas
@@ -11,17 +11,18 @@ from airpollutionforecasting.feature_transform.feature_transformers import (
     StandardFeatureTransformer,
     PushForwardTransformer)
 
+DEFINED_TRANSFORMATIONS: list[dict[str, type[BaseFeatureTransformer]]] = {
+            "min_max": MinMaxFeatureTransformer,
+            "standard": StandardFeatureTransformer,
+            "push_forward": PushForwardTransformer,
+        }
 
 
 class FeatureTransformPipeline:
     """Orchestrator for data Scaling after fearure creation step."""
 
      # Maps a feature type to its creator class.
-    _transform_classes: dict[str, type[BaseFeatureTransformer]] = {
-            "min_max": MinMaxFeatureTransformer,
-            "standard": StandardFeatureTransformer,
-            "push_forward": PushForwardTransformer,
-        }
+    _transform_classes: list[dict[str, type[BaseFeatureTransformer]]] = DEFINED_TRANSFORMATIONS
 
     def __init__(
         self,
@@ -53,6 +54,7 @@ class FeatureTransformPipeline:
         # for pipe in pipelines_in_config:
         #   data = data[pipeline_cols]
         #   data = pipe.transform(data)
+        #   for col in data.cols : data.rename_col(col, col_{pipe_name})
         #   result.concat(data)
 
         if self.feature_config.output_cols != feature_data.columns:
@@ -64,7 +66,7 @@ class FeatureTransformPipeline:
                         input expected by scaling configuration.""")
         
 
-
+        # TODO create configuration for pipeline!
         # TODO update pipeline
 
         return Path("Silly path")

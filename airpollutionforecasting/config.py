@@ -8,7 +8,7 @@ from dotenv import load_dotenv
 from loguru import logger
 from dataclasses import dataclass, field, fields
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 
 # Load environment variables from .env file if it exists
@@ -204,44 +204,101 @@ class FeatureConfig(SavedConfigMixin):
         instance.register_config("feature", feature_config)
         return instance
 
+    
 
 @dataclass
-class ScaleConfig(SavedConfigMixin):
-    """Configuration of the data scaling step.
+class TransformerConfig:
+    """One transformation step.
 
     Attributes:
-        no_scale (list[str]): Columns that are not scaled at all and are
-            passed unchanged to the next step of the pipeline.
+        name (str): Name of the step, e.g. "standard".
+        params (dict[str, Any]): Keyword arguments for the step's constructor,
+            e.g. {"with_mean": False}.
 
     Example:
-        >>> ScaleConfig(no_scale=["sin_hour", "cos_hour"])
+        >>> TransformerConfig(name="standard", params={"with_mean": False})
     """
 
-    no_scale: list[str] = field(default_factory=list)
+    name: str
+    params: dict[str, Any] = field(default_factory=dict)
+
+    @classmethod
+    def load_config(cls, name: str, params: dict[str, Any] | None) -> "TransformerConfig":
+        """Load one step; an empty YAML value (None) means no params."""
+        return cls(name=name, params=dict(params or {}))
+
+
+@dataclass
+class TransConfigPipe:
+    """One feature transformation pipeline.
+
+    Attributes:
+        name (str): Pipeline name, appended to the column names after processing.
+        cols (list[str]): Columns transformed by this pipeline.
+        steps (list[TransformerConfig]): Steps in the order given in the YAML.
+
+    YAML:
+        pipe_name1:
+          cols: [time, pm_10]
+          transformations:
+            standard:
+              with_mean: false
+    """
+
+    name: str
+    cols: list[str]
+    steps: list[TransformerConfig]
+
+    @classmethod
+    def load_config(cls, name: str, pipe_config: dict[str, Any]) -> "TransConfigPipe":
+        """Load the configuration of one pipeline."""
+        steps = [
+            TransformerConfig.load_config(step_name, params)
+            for step_name, params in pipe_config["transformations"].items()
+        ]
+        return cls(name=name, cols=list(pipe_config["cols"]), steps=steps)
+
+
+@dataclass
+class TransConfigPipes(SavedConfigMixin):
+    """All feature transformation pipelines used in the project.
+
+    Attributes:
+        pipelines (list[TransConfigPipe]): Pipelines in YAML order. Names must be
+            unique, because they are appended to the column names.
+    """
+
+    pipelines: list[TransConfigPipe]
 
     @property
     def output_cols(self) -> list[str]:
-        """Columns present in the file created by the scaling step.
-
-        Collects the columns from every attribute, in field order, without
-        duplicates.
-        """
-        cols = (col for f in fields(self) for col in getattr(self, f.name))
-        return list(dict.fromkeys(cols))
+        """Column names produced by all pipelines (col + pipeline name), no duplicates."""
+        cols_out: list[str] = []
+        for pipe in self.pipelines:
+            for col in pipe.cols:
+                name = f"{col}{pipe.name}"
+                if name not in cols_out:
+                    cols_out.append(name)
+        return cols_out
 
     @classmethod
-    def load_config(cls, config_path: Path = CONFIG_PATH) -> "ScaleConfig":
-        """Load the data scaling configuration."""
+    def load_config(cls, config_path: Path = CONFIG_PATH) -> "TransConfigPipes":
+        """Load the feature transformation pipelines configuration."""
         with config_path.open("r", encoding="utf-8") as conf_file:
             yaml_config: dict[str, Any] = yaml.safe_load(conf_file)
         try:
-            scale_config = yaml_config["scale"] or {}
+            raw = yaml_config["transformation_pipelines"] or {}
         except (KeyError, TypeError) as error:
             raise ValueError(
-                "Invalid or incomplete scale configuration in YAML."
+                "Invalid or incomplete transformation configuration in YAML."
             ) from error
 
-        no_scale = scale_config.get("no_scale", [])
-        instance = cls(no_scale=no_scale)
-        instance.register_config("scale", scale_config)
+        if set(raw.keys()).not_uunique():
+            raise ValueError
+        pipelines = [
+            TransConfigPipe.load_config(name, pipe_config)
+            for name, pipe_config in raw.items()
+        ]
+        instance = cls(pipelines=pipelines)
+        instance.register_config("transformation_pipelines", raw)
         return instance
