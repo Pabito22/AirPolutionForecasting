@@ -293,8 +293,6 @@ class TransConfigPipes(SavedConfigMixin):
                 "Invalid or incomplete transformation configuration in YAML."
             ) from error
 
-        if set(raw.keys()).not_uunique():
-            raise ValueError
         pipelines = [
             TransConfigPipe.load_config(name, pipe_config)
             for name, pipe_config in raw.items()

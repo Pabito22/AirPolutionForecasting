@@ -33,6 +33,10 @@ class BaseFeatureTransformer(TransformerMixin, BaseEstimator, ABC):
         """Apply the learned transformation to ``X``."""
 
     @abstractmethod
+    def fit_transform(self, X, y = None, **fit_params):
+        return super().fit_transform(X, y, **fit_params)
+
+    @abstractmethod
     def get_feature_names_out(
         self, input_features: list[str] | None = None
     ) -> list[str]:
