@@ -1,27 +1,31 @@
 """Orchestrator for Feature Transformation."""
 
 from pathlib import Path
+from typing import Any
+
+import joblib
 import pandas
 from loguru import logger
 
-from airpollutionforecasting.config import DatasetConfig, FeatureConfig, TransConfigPipes
+from airpollutionforecasting.config import DatasetConfig, FeatureConfig, TransConfigPipes, PROJ_ROOT
 from airpollutionforecasting.feature_transform.feature_transformers import (
-    BaseFeatureTransformer, 
+    BaseFeatureTransformer,
     MinMaxFeatureTransformer,
     StandardFeatureTransformer,
-    PushForwardTransformer)
+    PushForwardTransformer,
+)
 
 DEFINED_TRANSFORMATIONS: dict[str, type[BaseFeatureTransformer]] = {
-            "min_max": MinMaxFeatureTransformer,
-            "standard": StandardFeatureTransformer,
-            "push_forward": PushForwardTransformer,
-        }
+    "min_max": MinMaxFeatureTransformer,
+    "standard": StandardFeatureTransformer,
+    "push_forward": PushForwardTransformer,
+}
 
 
 class FeatureTransformPipeline:
-    """Orchestrator for data Scaling after fearure creation step."""
+    """Orchestrator for data Scaling after feature creation step."""
 
-     # Maps a feature type to its creator class.
+    # Maps a transformation name to its transformer class.
     _transform_classes: dict[str, type[BaseFeatureTransformer]] = DEFINED_TRANSFORMATIONS
 
     def __init__(
@@ -30,40 +34,66 @@ class FeatureTransformPipeline:
         feature_config: FeatureConfig,
         transformation_config: TransConfigPipes,
     ):
-        """Initialize FeatureCreator.
+        """Initialize FeatureTransformPipeline.
 
         Args:
-        data_config: Dataset Configuration.
-        feature_config: Feature configuration.
-        transformation_config: Data Scaling/Transformation configuration."""
+            data_config: Dataset Configuration.
+            feature_config: Feature configuration.
+            transformation_config: Data Scaling/Transformation configuration.
+        """
         self.data_config = data_config
         self.feature_config = feature_config
         self.transformation_config = transformation_config
 
-    def create(self, feature_data: pandas.DataFrame) -> Path:
-        """Return scaled data as specified in scale_config.
+    def create(self, feature_data: pandas.DataFrame, split: str) -> list[Path]:
+        """Return scaled data as specified in the transformation config.
 
         Args:
-        feature_data: data to be scaled.
+            feature_data: data to be scaled.
+            split: which data split is used (for example validation/test/train)
+
+        Notes:
+            Files with scaled data are saved in
+            ``<PROJ_ROOT>/data/feature_scaled/scaled_data/`` and named:
+
+                <split>_scale_<scale_hash>_feature_<feature_hash>_data_<data_hash>.csv
+
+            where ``<split>`` is "train", "val" or "test", ``<scale_hash>`` is the
+            hash of the transformation configuration, ``<feature_hash>`` the hash
+            of the feature configuration and ``<data_hash>`` the hash of the
+            dataset configuration. The matching configurations are stored in
+            ``logs/feature_config/<feature_hash>.yaml`` and
+            ``logs/dataset_config/<data_hash>.yaml``. The same configurations
+            therefore always map to the same file name, and different ones never
+            overwrite each other, unless new original pipeline names were created.
+
+            Fitted transformers are saved (one file per pipe) in
+            ``<PROJ_ROOT>/data/feature_scaled/fitted_scalers/`` and named:
+
+                <split>_<pipe_name>_scale_<scale_hash>_feature_<feature_hash>_data_<data_hash>.joblib
+
+            where ``<pipe_name>`` comes from the configuration. Each file holds a
+            ``dict`` ``{step_name: fitted_transformer}`` and can be loaded with
+            ``joblib.load`` to transform validation/test data or to invert the
+            transformation later.
 
         Returns:
-        Path to the scaled data.
-
+            List ``[path_to_scaled_data, *paths_to_fitted_scalers]``; the scaler
+            paths follow the order of the pipes in the configuration.
         """
         logger.info("Pipeline running on data!")
-        # for pipe in pipelines_in_config:
-        #   data = data[pipeline_cols]
-        #   data = pipe.transform(data)
-        #   for col in data.cols : data.rename_col(col, col_{pipe_name})
-        #   result.concat(data)
 
-        if self.feature_config.output_cols != feature_data.columns:
-            raise ValueError(f"""feature_data cols do not match format expected by configuration
-                             {self.feature_config.config_hash}.""")
+        if self.feature_config.output_cols != list(feature_data.columns):
+            raise ValueError(
+                f"feature_data cols do not match format expected by configuration "
+                f"{self.feature_config.config_hash}."
+            )
 
-        if self.feature_config.output_cols != self.scale_config.output_cols:
-            raise ValueError(f"""Feature ouput configuration does not match the 
-                        input expected by scaling configuration.""")
+        if self.feature_config.output_cols != self.transformation_config.output_cols:
+            raise ValueError(
+                "Feature output configuration does not match the "
+                "input expected by scaling configuration."
+            )
 
         # Fitted transformers, kept so the same statistics can be applied to
         # validation/test data later. Key: (pipe name, step name).
@@ -103,9 +133,73 @@ class FeatureTransformPipeline:
         # Place all blocks side by side. axis=1 adds columns; the pieces share the
         # original index, so rows stay aligned.
         result = pandas.concat(pieces, axis=1)
-        
-        # TODO update pipeline
-        # TODO Saving results with features
-        # TODO Saving the pipelines for latter use
 
-        return Path("Silly path")
+        data_path = self._save_data(result, split)
+        scaler_paths = self._save_scalers(split)
+
+        return [data_path, *scaler_paths]
+
+    def _build_path(self, split: str, pipe_name: str | None = None) -> Path:
+        """Build the target path for scaled data or for a fitted scaler.
+
+        Args:
+            split: data split ("train", "val" or "test").
+            pipe_name: if None the path of the scaled data is returned,
+                otherwise the path of the fitted scalers of that pipe.
+        """
+        base_dir = PROJ_ROOT / "data" / "feature_scaled"
+        hashes = (
+            f"scale_{self.transformation_config.config_hash}"
+            f"_feature_{self.feature_config.config_hash}"
+            f"_data_{self.data_config.config_hash}"
+        )
+
+        if pipe_name is None:
+            return base_dir / "scaled_data" / f"{split}_{hashes}.csv"
+        return base_dir / "fitted_scalers" / f"{split}_{pipe_name}_{hashes}.joblib"
+
+    def _save_data(self, scaled_result: pandas.DataFrame, split: str) -> Path:
+        """Save scaled data as csv; reuse the file if it already exists."""
+        path = self._build_path(split)
+
+        if path.exists():
+            logger.info("Scaled data already exists, reusing {}", path)
+            return path
+
+        path.parent.mkdir(parents=True, exist_ok=True)
+        # Write to a temp file first so a crash never leaves a half-written file.
+        tmp_path = path.with_suffix(".csv.tmp")
+        scaled_result.to_csv(tmp_path, index=False)
+        tmp_path.replace(path)
+
+        logger.info("Saved scaled data to {}", path)
+        return path
+
+    def _save_scalers(self, split: str) -> list[Path]:
+        """Save the fitted transformers, one file per pipe.
+
+        Each file contains ``{step_name: fitted_transformer}``.
+        """
+        # Regroup {(pipe, step): trans} -> {pipe: {step: trans}}.
+        per_pipe: dict[str, dict[str, BaseFeatureTransformer]] = {}
+        for (pipe_name, step_name), trans in self.fitted_pipelines_.items():
+            per_pipe.setdefault(pipe_name, {})[step_name] = trans
+
+        paths: list[Path] = []
+        for pipe_name, steps in per_pipe.items():
+            path = self._build_path(split, pipe_name=pipe_name)
+
+            if path.exists():
+                logger.info("Fitted scalers already exist, reusing {}", path)
+                paths.append(path)
+                continue
+
+            path.parent.mkdir(parents=True, exist_ok=True)
+            tmp_path = path.with_suffix(".joblib.tmp")
+            joblib.dump(steps, tmp_path)
+            tmp_path.replace(path)
+
+            logger.info("Saved fitted scalers of pipe '{}' to {}", pipe_name, path)
+            paths.append(path)
+
+        return paths

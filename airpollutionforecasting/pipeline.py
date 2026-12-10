@@ -7,8 +7,9 @@ import pandas
 from airpollutionforecasting.data.loader import DataLoader
 from airpollutionforecasting.data.data_validator import DataValidator
 from airpollutionforecasting.data.splitter import DataSplitter
-from airpollutionforecasting.config import DatasetConfig, FeatureConfig
+from airpollutionforecasting.config import DatasetConfig, FeatureConfig, TransConfigPipes
 from airpollutionforecasting.features.feature_creator import FeatureCreator
+from airpollutionforecasting.feature_transform.feature_transform_pipeline import FeatureTransformPipeline
 from airpollutionforecasting.utils import load_data_from_path
 
 from loguru import logger
@@ -82,6 +83,28 @@ def run_pipeline(
 
     if stop_step == "feature":
         return feature_files
+
+    # 5. Feature Transformation/Scaling
+
+    logger.info("Scaling and Transforming the features based on the config..")
+
+    # load the config
+    transformation_config = TransConfigPipes.load_config()
+
+    # load the data created in the last step
+    train_feature = load_data_from_path(data_path=feature_files[0], datetime_cols=["time"])
+    val_feature = load_data_from_path(data_path=feature_files[1], datetime_cols=["time"])
+    test_feature = load_data_from_path(data_path=feature_files[2], datetime_cols=["time"])
+
+    feature_scaler = FeatureTransformPipeline(
+                        data_config=data_config,
+                        feature_config=feature_config,
+                        transformation_config=transformation_config)
+
+    scaled_features: list[Path] = [
+        
+    ] 
+    
 
 
 if __name__ == "__main__":
