@@ -50,7 +50,7 @@ class FeatureTransformPipeline:
 
         Args:
             feature_data: data to be scaled.
-            split: which data split is used (for example validation/test/train)
+            split: which data split is used (for example train, REMEMBER NOT TO FIT ON VALIDATION!)
 
         Notes:
             Files with scaled data are saved in
@@ -136,6 +136,7 @@ class FeatureTransformPipeline:
 
         data_path = self._save_data(result, split)
         scaler_paths = self._save_scalers(split)
+        # TODO: figure out a way to save scalers!
 
         return [data_path, *scaler_paths]
 
@@ -181,25 +182,6 @@ class FeatureTransformPipeline:
         Each file contains ``{step_name: fitted_transformer}``.
         """
         # Regroup {(pipe, step): trans} -> {pipe: {step: trans}}.
-        per_pipe: dict[str, dict[str, BaseFeatureTransformer]] = {}
-        for (pipe_name, step_name), trans in self.fitted_pipelines_.items():
-            per_pipe.setdefault(pipe_name, {})[step_name] = trans
+        
 
-        paths: list[Path] = []
-        for pipe_name, steps in per_pipe.items():
-            path = self._build_path(split, pipe_name=pipe_name)
-
-            if path.exists():
-                logger.info("Fitted scalers already exist, reusing {}", path)
-                paths.append(path)
-                continue
-
-            path.parent.mkdir(parents=True, exist_ok=True)
-            tmp_path = path.with_suffix(".joblib.tmp")
-            joblib.dump(steps, tmp_path)
-            tmp_path.replace(path)
-
-            logger.info("Saved fitted scalers of pipe '{}' to {}", pipe_name, path)
-            paths.append(path)
-
-        return paths
+        return NotImplementedError
