@@ -51,6 +51,3 @@ transformation_pipelines:
     cols: [something]
     transformations:
       robust:        # no params -> None -> {}
-
-  
-

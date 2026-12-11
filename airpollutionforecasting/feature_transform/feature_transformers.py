@@ -33,10 +33,6 @@ class BaseFeatureTransformer(TransformerMixin, BaseEstimator, ABC):
         """Apply the learned transformation to ``X``."""
 
     @abstractmethod
-    def fit_transform(self, X, y = None, **fit_params):
-        return super().fit_transform(X, y, **fit_params)
-
-    @abstractmethod
     def get_feature_names_out(
         self, input_features: list[str] | None = None
     ) -> list[str]:
@@ -49,6 +45,7 @@ class BaseFeatureTransformer(TransformerMixin, BaseEstimator, ABC):
         Returns:
             Output column names, in the order they appear in ``transform``.
         """
+
 
 class PushForwardTransformer(BaseFeatureTransformer):
     """Identity transformer: passes the data and the column names through unchanged."""
@@ -156,6 +153,7 @@ class StandardFeatureTransformer(BaseFeatureTransformer):
         missing = [c for c in self.feature_names_in_ if c not in X.columns]
         if missing:
             raise ValueError(f"Columns missing from input data: {missing}")
+
 
 class MinMaxFeatureTransformer(BaseFeatureTransformer):
     """Scale columns to a given range, by default [0, 1].

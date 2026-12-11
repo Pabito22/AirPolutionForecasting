@@ -1,13 +1,17 @@
 """Orchestrator for Feature Transformation."""
 
 from pathlib import Path
-from typing import Any
 
 import joblib
 import pandas
 from loguru import logger
 
-from airpollutionforecasting.config import DatasetConfig, FeatureConfig, TransConfigPipes, PROJ_ROOT
+from airpollutionforecasting.config import (
+    DatasetConfig,
+    FeatureConfig,
+    TransConfigPipes,
+    PROJ_ROOT,
+)
 from airpollutionforecasting.feature_transform.feature_transformers import (
     BaseFeatureTransformer,
     MinMaxFeatureTransformer,
@@ -26,7 +30,9 @@ class FeatureTransformPipeline:
     """Orchestrator for data Scaling after feature creation step."""
 
     # Maps a transformation name to its transformer class.
-    _transform_classes: dict[str, type[BaseFeatureTransformer]] = DEFINED_TRANSFORMATIONS
+    _transform_classes: dict[str, type[BaseFeatureTransformer]] = (
+        DEFINED_TRANSFORMATIONS
+    )
 
     def __init__(
         self,
@@ -75,8 +81,8 @@ class FeatureTransformPipeline:
             hash of the transformation configuration, ``<feature_hash>`` the hash
             of the feature configuration and ``<data_hash>`` the hash of the
             dataset configuration. The matching configurations are stored in
-            ``logs/feature_config/<feature_hash>.yaml`` and
-            ``logs/dataset_config/<data_hash>.yaml``. The same configurations
+            ``logs/feature/<feature_hash>.yaml`` and
+            ``logs/dataset/<data_hash>.yaml``. The same configurations
             therefore always map to the same file name, and different ones never
             overwrite each other, unless new original pipeline names were created.
 
@@ -123,7 +129,7 @@ class FeatureTransformPipeline:
                 "input expected by scaling configuration."
             )
 
-         # Fitted transformers, kept so the same statistics can be applied to
+        # Fitted transformers, kept so the same statistics can be applied to
         # validation/test data later. Key: (pipe name, unique step key).
         self.fitted_pipelines_: dict[tuple[str, str], BaseFeatureTransformer] = {}
 
@@ -148,7 +154,7 @@ class FeatureTransformPipeline:
                 self.fitted_pipelines_[(pipe.name, step_key)] = trans
 
             # Make column names unique across pipes: "time" -> "time_pipe_name1".
-            pieces.append(raw.add_suffix(f"_{pipe.name}"))
+            pieces.append(raw.add_suffix(f"{pipe.name}"))
 
         # Place all blocks side by side. axis=1 adds columns; the pieces share the
         # original index, so rows stay aligned.
@@ -204,7 +210,9 @@ class FeatureTransformPipeline:
                 meaning ``create`` has not been run on that split with the same
                 configurations.
         """
-        logger.info("Applying fitted transformers from '{}' to split '{}'", fitted_split, split)
+        logger.info(
+            "Applying fitted transformers from '{}' to split '{}'", fitted_split, split
+        )
 
         if self.feature_config.output_cols != list(feature_data.columns):
             raise ValueError(
@@ -301,7 +309,9 @@ class FeatureTransformPipeline:
         for step in pipe.steps:
             name = step.name
             i = 1
-            while name in seen:  # also avoids clashing with a step literally named "standard_1"
+            while (
+                name in seen
+            ):  # also avoids clashing with a step literally named "standard_1"
                 name = f"{step.name}_{i}"
                 i += 1
             seen.add(name)

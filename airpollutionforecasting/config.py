@@ -6,9 +6,9 @@ import yaml
 
 from dotenv import load_dotenv
 from loguru import logger
-from dataclasses import dataclass, field, fields
+from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any, Literal
+from typing import Any
 
 
 # Load environment variables from .env file if it exists
@@ -204,7 +204,6 @@ class FeatureConfig(SavedConfigMixin):
         instance.register_config("feature", feature_config)
         return instance
 
-    
 
 @dataclass
 class TransformerConfig:
@@ -223,7 +222,9 @@ class TransformerConfig:
     params: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
-    def load_config(cls, name: str, params: dict[str, Any] | None) -> "TransformerConfig":
+    def load_config(
+        cls, name: str, params: dict[str, Any] | None
+    ) -> "TransformerConfig":
         """Load one step; an empty YAML value (None) means no params."""
         return cls(name=name, params=dict(params or {}))
 

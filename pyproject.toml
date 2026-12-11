@@ -13,9 +13,11 @@ readme = "README.md"
 requires-python = ">=3.12,<3.14"
 
 dependencies = [
+    "joblib>=1.6.0",
     "loguru",
     "matplotlib>=3.11.2",
     "matplotlib-inline>=0.2.2",
+    "mkdocs>=1.6.1",
     "numpy>=2.5.1",
     "pandas",
     "python-dotenv",
@@ -66,4 +68,11 @@ module = ["statsmodels.*"]
 ignore_missing_imports = true
 
 [tool.deptry.per_rule_ignores]
-DEP002 = ["matplotlib-inline"]
+DEP002 = ["matplotlib-inline", "mkdocs"]
+
+
+[[tool.mypy.overrides]]
+module = ["sklearn.*", "joblib.*"]
+ignore_missing_imports = true
+
+
