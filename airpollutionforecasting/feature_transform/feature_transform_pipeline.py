@@ -163,10 +163,6 @@ class FeatureTransformPipeline:
         """Save scaled data as csv; reuse the file if it already exists."""
         path = self._build_path(split)
 
-        if path.exists():
-            logger.info("Scaled data already exists, reusing {}", path)
-            return path
-
         path.parent.mkdir(parents=True, exist_ok=True)
         # Write to a temp file first so a crash never leaves a half-written file.
         tmp_path = path.with_suffix(".csv.tmp")
@@ -182,13 +178,8 @@ class FeatureTransformPipeline:
         Each file contains ``{step_name: fitted_transformer}``.
         """
         paths : list[Path] = []
-        # Regroup {(pipe, step): trans} -> {pipe: {step: trans}}.
         for pipe in self.transformation_config.pipelines:
             path = self._build_path(split=split, pipe_name=pipe.name)
-            if path.exists():
-                logger.info("Fitted scalers already exist, reusing {}", path)
-                paths.append(path)
-                continue
             fitted_steps: dict[str, BaseFeatureTransformer] = {}
             for step in pipe.steps:
                 # get fitted transformer
@@ -196,9 +187,13 @@ class FeatureTransformPipeline:
                 # add fitted step to the dics
                 fitted_steps[step.name]= fit_trans
 
-            # thing to dump "pipename": {"step_name": fitted_transformer}
+            # thing to dump for each pipe file: {"step_name": fitted_transformer}
+            path.parent.mkdir(parents=True, exist_ok=True)
+            tmp_path = path.with_suffix(".joblib.tmp")
+            joblib.dump(fitted_steps, tmp_path)
+            tmp_path.replace(path)
+            logger.info("Saved fitted scalers of pipe '{}' to {}", pipe.name, path)
+            paths.append(path)
 
-            joblib.dump({pipe.name: fitted_steps}, path)
-
-
+        #TODO: What if 2 the same steps in the pipeline?
         return paths
