@@ -95,55 +95,31 @@ class FeatureTransformPipeline:
                 "input expected by scaling configuration."
             )
 
-        # Fitted transformers, kept so the same statistics can be applied to
-        # validation/test data later. Key: (pipe name, step name).
+         # Fitted transformers, kept so the same statistics can be applied to
+        # validation/test data later. Key: (pipe name, unique step key).
         self.fitted_pipelines_: dict[tuple[str, str], BaseFeatureTransformer] = {}
 
-        # One DataFrame per (pipe, step); concatenated column-wise at the end.
+        # One DataFrame per pipe; concatenated column-wise at the end.
         pieces: list[pandas.DataFrame] = []
 
         for pipe in self.transformation_config.pipelines:
-            # Raw columns of this pipe. Every step reads from this same block,
-            # so the steps do NOT depend on each other (parallel, not chained).
+            # Steps are chained: each step receives the output of the previous one.
             raw = feature_data[pipe.cols].copy()
 
-            for step in pipe.steps:
-                # Fail early on an unknown transformation name from the YAML.
+            for step, step_key in zip(pipe.steps, self._unique_step_names(pipe)):
                 if step.name not in self._transform_classes:
                     raise ValueError(
                         f"Transformation '{step.name}' is not defined. "
                         f"Defined: {list(self._transform_classes)}"
                     )
 
-                # YAML params are constructor arguments. `or {}` handles steps
-                # without params (e.g. `robust:` is parsed as None).
                 trans = self._transform_classes[step.name](**(step.params or {}))
-
-                # Fit on the raw columns and transform them in one go.
-                # Returns a DataFrame with the original index and column names.
                 raw = trans.fit_transform(raw)
 
-                #if the step already was used before, add a number to the end!
-                if self.fitted_pipelines_.get((pipe.name, step.name))!=None:
-                    new_step = step.name
-                    stop_condition: bool = False
-                    i: int = 1
-                    while stop_condition == False:
-                        new_step = f"{step.name}_{i}"
-                        # if such a file exists increase the index and continue
-                        if self.fitted_pipelines_.get((pipe.name, new_step))!=None:
-                            i+=1
-                            continue
-                        else:
-                            # such a step does not exist
-                            stop_condition = True
-
-
                 # Keep the fitted transformer for validation/test/inverse_transform.
-                self.fitted_pipelines_[(pipe.name, new_step)] = trans
+                self.fitted_pipelines_[(pipe.name, step_key)] = trans
 
-            # Make column names unique across pipes
-            # "time" -> "time_pipe_name1".
+            # Make column names unique across pipes: "time" -> "time_pipe_name1".
             pieces.append(raw.add_suffix(f"_{pipe.name}"))
 
         # Place all blocks side by side. axis=1 adds columns; the pieces share the
@@ -190,25 +166,44 @@ class FeatureTransformPipeline:
     def _save_scalers(self, split: str) -> list[Path]:
         """Save the fitted transformers, one file per pipe.
 
-        Each file contains ``{step_name: fitted_transformer}``.
+        Each file contains ``{step_key: fitted_transformer}`` in step order, where
+        repeated steps get a suffix (``standard``, ``standard_1``, ...).
         """
-        paths : list[Path] = []
+        paths: list[Path] = []
         for pipe in self.transformation_config.pipelines:
             path = self._build_path(split=split, pipe_name=pipe.name)
-            fitted_steps: dict[str, BaseFeatureTransformer] = {}
-            for step in pipe.steps:
-                # get fitted transformer
-                fit_trans = self.fitted_pipelines_.get((pipe.name, step.name))
-                # add fitted step to the dics
-                fitted_steps[step.name]= fit_trans
 
-            # thing to dump for each pipe file: {"step_name": fitted_transformer}
+            # Indexing (not .get) so a missing transformer fails loudly.
+            fitted_steps: dict[str, BaseFeatureTransformer] = {
+                key: self.fitted_pipelines_[(pipe.name, key)]
+                for key in self._unique_step_names(pipe)
+            }
+
             path.parent.mkdir(parents=True, exist_ok=True)
             tmp_path = path.with_suffix(".joblib.tmp")
             joblib.dump(fitted_steps, tmp_path)
             tmp_path.replace(path)
+
             logger.info("Saved fitted scalers of pipe '{}' to {}", pipe.name, path)
             paths.append(path)
 
-        #TODO: What if 2 the same steps in the pipeline?
         return paths
+
+    @staticmethod
+    def _unique_step_names(pipe) -> list[str]:
+        """Return one unique key per step of ``pipe``, in step order.
+
+        The first use of a step keeps its name, later uses get a numeric suffix:
+        ["standard", "min_max", "standard"] -> ["standard", "min_max", "standard_1"]
+        """
+        seen: set[str] = set()
+        names: list[str] = []
+        for step in pipe.steps:
+            name = step.name
+            i = 1
+            while name in seen:  # also avoids clashing with a step literally named "standard_1"
+                name = f"{step.name}_{i}"
+                i += 1
+            seen.add(name)
+            names.append(name)
+        return names
