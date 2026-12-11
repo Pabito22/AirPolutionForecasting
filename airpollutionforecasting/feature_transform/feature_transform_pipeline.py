@@ -83,6 +83,10 @@ class FeatureTransformPipeline:
         """
         logger.info("Pipeline running on data!")
 
+        names = [p.name for p in self.transformation_config.pipelines]
+        if len(names) != len(set(names)):
+            raise ValueError(f"Pipe names must be unique, got {names}")
+
         if self.feature_config.output_cols != list(feature_data.columns):
             raise ValueError(
                 f"feature_data cols do not match format expected by configuration "
@@ -130,6 +134,78 @@ class FeatureTransformPipeline:
         scaler_paths = self._save_scalers(split)
 
         return [data_path, *scaler_paths]
+
+    def apply(
+        self,
+        feature_data: pandas.DataFrame,
+        split: str,
+        fitted_split: str = "train",
+    ) -> list[Path]:
+        """Transform data with transformers that were already fitted on another split.
+
+        Use this for validation and test data. Unlike ``create``, nothing is fitted
+        here: the scaling statistics (means, minima, ...) come from the transformers
+        saved by ``create`` for ``fitted_split``, so no information from the
+        validation/test data leaks into the transformation.
+
+        How it works:
+            1. For every pipe in the transformation configuration, the saved
+            ``{step_key: fitted_transformer}`` file of ``fitted_split`` is loaded
+            with ``joblib.load``.
+            2. The pipe's columns are selected from ``feature_data`` and passed
+            through the steps in configuration order, calling only ``transform``.
+            Each step receives the output of the previous one (chained), exactly
+            as in ``create``. Repeated steps are matched to their fitted
+            transformer through ``_unique_step_names``
+            (``standard``, ``standard_1``, ...).
+            3. The columns of each pipe get the suffix ``_<pipe_name>`` and all
+            pipes are concatenated side by side.
+            4. The result is saved with ``_save_data`` under the name of ``split``.
+
+        Args:
+            feature_data: Data to be transformed (for example the validation or test
+                features). Must have the same columns as the data given to ``create``.
+            split: Split the data belongs to ("val" or "test"). Used only for the
+                name of the output file.
+            fitted_split: Split whose fitted transformers are loaded. Defaults to
+                "train", which is almost always what you want.
+
+        Returns:
+            List containing the path to the transformed data.
+
+        Raises:
+            ValueError: If the columns of ``feature_data`` do not match the feature
+                configuration.
+            FileNotFoundError: If no fitted transformers exist for ``fitted_split``,
+                meaning ``create`` has not been run on that split with the same
+                configurations.
+        """
+        logger.info("Applying fitted transformers from '{}' to split '{}'", fitted_split, split)
+
+        if self.feature_config.output_cols != list(feature_data.columns):
+            raise ValueError(
+                f"feature_data cols do not match format expected by configuration "
+                f"{self.feature_config.config_hash}."
+            )
+
+        pieces: list[pandas.DataFrame] = []
+        for pipe in self.transformation_config.pipelines:
+            path = self._build_path(fitted_split, pipe_name=pipe.name)
+            if not path.exists():
+                raise FileNotFoundError(
+                    f"No fitted transformers for pipe '{pipe.name}' at {path}. "
+                    f"Run create() on the '{fitted_split}' split first."
+                )
+            steps = joblib.load(path)
+
+            raw = feature_data[pipe.cols].copy()
+            for step_key in self._unique_step_names(pipe):
+                raw = steps[step_key].transform(raw)
+
+            pieces.append(raw.add_suffix(f"_{pipe.name}"))
+
+        result = pandas.concat(pieces, axis=1)
+        return [self._save_data(result, split)]
 
     def _build_path(self, split: str, pipe_name: str | None = None) -> Path:
         """Build the target path for scaled data or for a fitted scaler.
