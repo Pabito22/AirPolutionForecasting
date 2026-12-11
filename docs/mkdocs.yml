@@ -1,0 +1,6 @@
+nav:
+  - Home: index.md
+  - Configuration:
+      - Configuring pipelines: configuring_pipelines.md
+  - Architecture:
+      - How the code fits together: how_the_code_fits_together.md
