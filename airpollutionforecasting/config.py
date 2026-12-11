@@ -301,3 +301,14 @@ class TransConfigPipes(SavedConfigMixin):
         instance = cls(pipelines=pipelines)
         instance.register_config("transformation_pipelines", raw)
         return instance
+
+
+@dataclass
+class ModelConfig:
+    """Model configuration.
+
+    Attributes:
+    model_name(str): Name of the model to use
+    """
+
+    model_name: str
