@@ -46,11 +46,24 @@ class FeatureTransformPipeline:
         self.transformation_config = transformation_config
 
     def create(self, feature_data: pandas.DataFrame, split: str) -> list[Path]:
-        """Return scaled data as specified in the transformation config.
+        """Fit the transformations on ``feature_data`` and return the paths to the scaled data.
+
+        Fits new transformers, so call it on the train split only. For validation
+        and test data use ``apply``, which reuses the transformers fitted here and
+        avoids data leakage.
+
+        How it works:
+            Each pipe in the transformation configuration selects its columns from
+            ``feature_data`` and runs them through its steps in order. Steps are
+            chained: each one is fitted on the output of the previous one. The
+            columns of every pipe get the suffix ``_<pipe_name>`` and all pipes are
+            concatenated side by side.
 
         Args:
-            feature_data: data to be scaled.
-            split: which data split is used (for example train, REMEMBER NOT TO FIT ON VALIDATION!)
+            feature_data: Data to be scaled. Its columns must match the output
+                columns of the feature configuration.
+            split: Data split being processed, used in the output file names
+                (normally "train").
 
         Notes:
             Files with scaled data are saved in
@@ -73,13 +86,24 @@ class FeatureTransformPipeline:
                 <split>_<pipe_name>_scale_<scale_hash>_feature_<feature_hash>_data_<data_hash>.joblib
 
             where ``<pipe_name>`` comes from the configuration. Each file holds a
-            ``dict`` ``{step_name: fitted_transformer}`` and can be loaded with
-            ``joblib.load`` to transform validation/test data or to invert the
+            ``dict`` ``{step_key: fitted_transformer}`` in step order. The key is
+            the step name; if a step is used more than once in a pipe, later uses
+            get a numeric suffix (``standard``, ``standard_1``, ...). Load the file
+            with ``joblib.load`` to transform validation/test data or to invert the
             transformation later.
+
+            Existing files with the same name are overwritten.
 
         Returns:
             List ``[path_to_scaled_data, *paths_to_fitted_scalers]``; the scaler
             paths follow the order of the pipes in the configuration.
+
+        Raises:
+            ValueError: If pipe names are not unique, if the columns of
+                ``feature_data`` do not match the feature configuration, if the
+                feature output does not match the input expected by the
+                transformation configuration, or if a step name is not defined in
+                ``DEFINED_TRANSFORMATIONS``.
         """
         logger.info("Pipeline running on data!")
 
@@ -233,7 +257,7 @@ class FeatureTransformPipeline:
         path.parent.mkdir(parents=True, exist_ok=True)
         # Write to a temp file first so a crash never leaves a half-written file.
         tmp_path = path.with_suffix(".csv.tmp")
-        scaled_result.to_csv(tmp_path, index=False)
+        scaled_result.to_csv(tmp_path, index=True)
         tmp_path.replace(path)
 
         logger.info("Saved scaled data to {}", path)
