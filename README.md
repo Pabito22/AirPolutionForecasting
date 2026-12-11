@@ -1,10 +1,42 @@
-# AirPollutionForecasting
+# 🏃‍♂️🌫️ AirPollutionForecasting
 
-<a target="_blank" href="https://cookiecutter-data-science.drivendata.org/">
-    <img src="https://img.shields.io/badge/CCDS-Project%20template-328F97?logo=cookiecutter" />
-</a>
+**Predicting when Kraków's air is clean enough to run in.**
 
-Project aims to predict future PM10 concetration based on historical and future weather and pollution data.
+## The Problem
+
+Every winter, Kraków turns into one of the most polluted cities in Europe. Cold weather, coal and wood heating, and the city's basin-like geography trap fine particles close to the ground. For a runner, this means a simple question with no easy answer: *"Can I go out today without hurting my lungs?"*
+
+Checking the current air quality tells me what's happening *now*. What I really want to know is what's coming: **when will the next clean-air window open?**
+
+## The Idea
+
+Instead of guessing, I'm training a deep learning model to answer that question for me.
+
+The model receives:
+
+- 🕰️ **Past weather data** (temperature, wind, humidity, pressure, ...)
+- 💨 **Past PM10 concentrations**
+- 🌦️ **Weather forecasts** for Kraków
+
+and predicts the **mean PM10 concentration for each of the next X hours**.
+
+If the forecast shows a low-pollution window tomorrow morning, that's when I lace up my shoes.
+
+## Data
+
+The model is trained on data from two sources:
+
+| Source | What it provides |
+|---|---|
+| [GIOŚ](https://www.gov.pl/web/gios) (Chief Inspectorate for Environmental Protection, Poland's national air-quality agency) | Measured PM10 concentrations |
+| [OpenWeatherMap](https://openweathermap.org/api) | Historical weather data and forecasts |
+
+I collected data from **2016 to 2025**. To keep the evaluation honest, **the final year (2025) is locked away**. It's used exactly once, to evaluate the final model, so the reported performance isn't tuned to data the model has already seen.
+
+## Data Analysis
+
+The exploratory analysis lives in the [notebooks](notebooks/), including how pollution changes with the seasons, the time of day and the weather.
+
 
 ## Project Organization
 
@@ -15,7 +47,7 @@ Project aims to predict future PM10 concetration based on historical and future 
 ├── data
 │   ├── cleaned        <- Cleaned, combined data (1 step afterr raw).
 │   ├── processed      <- The final, canonical data sets for modeling.
-|   ├── feature        <- Features created based on configurations 
+|   ├── feature        <- Features created based on configurations
 |   |                        `feature_{featore config hash}_data_{data config hasg}.`
 │   └── raw            <- The original, immutable data dump.
 |

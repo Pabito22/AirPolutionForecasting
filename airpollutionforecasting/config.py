@@ -168,29 +168,136 @@ class FeatureConfig(SavedConfigMixin):
     keep_cols: list[str] = field(default_factory=list)
     cos_sin_cols: dict[str, float] = field(default_factory=dict)
 
+    @property
+    def output_cols(self) -> list[str]:
+        """Columns present in the file created by the feature creation step.
+
+        Includes ``keep_cols`` and the generated ``sin_``/``cos_`` columns.
+        """
+        return [
+            *self.keep_cols,
+            *(f"{p}_{c}" for c in self.cos_sin_cols for p in ("sin", "cos")),
+        ]
+
     @classmethod
     def load_config(cls, config_path: Path = CONFIG_PATH) -> "FeatureConfig":
         with config_path.open("r", encoding="utf-8") as conf_file:
             yaml_config: dict[str, Any] = yaml.safe_load(conf_file)
         try:
-            feature_config = yaml_config["feature"]
-            dataset_config = yaml_config["dataset"]
-
-            keep_cols = feature_config.get("keep_cols", [])
-            cos_sin_cols = feature_config.get("cos_sin_cols", {})
-            allowed_cols = set(dataset_config["column_mapping"].values())
-
-            cols_to_check = [*keep_cols, *cos_sin_cols.keys()]
-            invalid_cols = [c for c in cols_to_check if c not in allowed_cols]
-            if invalid_cols:
-                raise ValueError(
-                    f"Columns {invalid_cols} not present in "
-                    "dataset.column_mapping values!"
-                )
-            instance = cls(keep_cols=keep_cols, cos_sin_cols=cos_sin_cols)
-            instance.register_config("feature", feature_config)
-            return instance
+            feature_config = yaml_config["feature"] or {}
+            allowed_cols = set(yaml_config["dataset"]["column_mapping"].values())
         except (KeyError, TypeError, AttributeError) as error:
             raise ValueError(
                 "Invalid or incomplete feature configuration in YAML."
             ) from error
+
+        keep_cols = feature_config.get("keep_cols", [])
+        cos_sin_cols = feature_config.get("cos_sin_cols", {})
+
+        invalid_cols = [c for c in (*keep_cols, *cos_sin_cols) if c not in allowed_cols]
+        if invalid_cols:
+            raise ValueError(
+                f"Columns {invalid_cols} not present in dataset.column_mapping values!"
+            )
+
+        instance = cls(keep_cols=keep_cols, cos_sin_cols=cos_sin_cols)
+        instance.register_config("feature", feature_config)
+        return instance
+
+
+@dataclass
+class TransformerConfig:
+    """One transformation step.
+
+    Attributes:
+        name (str): Name of the step, e.g. "standard".
+        params (dict[str, Any]): Keyword arguments for the step's constructor,
+            e.g. {"with_mean": False}.
+
+    Example:
+        >>> TransformerConfig(name="standard", params={"with_mean": False})
+    """
+
+    name: str
+    params: dict[str, Any] = field(default_factory=dict)
+
+    @classmethod
+    def load_config(
+        cls, name: str, params: dict[str, Any] | None
+    ) -> "TransformerConfig":
+        """Load one step; an empty YAML value (None) means no params."""
+        return cls(name=name, params=dict(params or {}))
+
+
+@dataclass
+class TransConfigPipe:
+    """One feature transformation pipeline.
+
+    Attributes:
+        name (str): Pipeline name, appended to the column names after processing.
+        cols (list[str]): Columns transformed by this pipeline.
+        steps (list[TransformerConfig]): Steps in the order given in the YAML.
+
+    YAML:
+        pipe_name1:
+          cols: [time, pm_10]
+          transformations:
+            standard:
+              with_mean: false
+    """
+
+    name: str
+    cols: list[str]
+    steps: list[TransformerConfig]
+
+    @classmethod
+    def load_config(cls, name: str, pipe_config: dict[str, Any]) -> "TransConfigPipe":
+        """Load the configuration of one pipeline."""
+        steps = [
+            TransformerConfig.load_config(step_name, params)
+            for step_name, params in pipe_config["transformations"].items()
+        ]
+        return cls(name=name, cols=list(pipe_config["cols"]), steps=steps)
+
+
+@dataclass
+class TransConfigPipes(SavedConfigMixin):
+    """All feature transformation pipelines used in the project.
+
+    Attributes:
+        pipelines (list[TransConfigPipe]): Pipelines in YAML order. Names must be
+            unique, because they are appended to the column names.
+    """
+
+    pipelines: list[TransConfigPipe]
+
+    @property
+    def output_cols(self) -> list[str]:
+        """Column names produced by all pipelines (col + pipeline name), no duplicates."""
+        cols_out: list[str] = []
+        for pipe in self.pipelines:
+            for col in pipe.cols:
+                name = f"{col}{pipe.name}"
+                if name not in cols_out:
+                    cols_out.append(name)
+        return cols_out
+
+    @classmethod
+    def load_config(cls, config_path: Path = CONFIG_PATH) -> "TransConfigPipes":
+        """Load the feature transformation pipelines configuration."""
+        with config_path.open("r", encoding="utf-8") as conf_file:
+            yaml_config: dict[str, Any] = yaml.safe_load(conf_file)
+        try:
+            raw = yaml_config["transformation_pipelines"] or {}
+        except (KeyError, TypeError) as error:
+            raise ValueError(
+                "Invalid or incomplete transformation configuration in YAML."
+            ) from error
+
+        pipelines = [
+            TransConfigPipe.load_config(name, pipe_config)
+            for name, pipe_config in raw.items()
+        ]
+        instance = cls(pipelines=pipelines)
+        instance.register_config("transformation_pipelines", raw)
+        return instance
