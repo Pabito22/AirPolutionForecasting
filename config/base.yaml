@@ -41,13 +41,13 @@ feature:
 
 transformation_pipelines:
   pipe_name1:
-    cols: [time, pm_10]
+    cols: ["pm_10"]
     transformations:
       standard:
         with_mean: false
       minmax:
         feature_range: [0, 1]
-  pipe_name2:
-    cols: [something]
+  "":
+    cols: ["time", "pm_10"]
     transformations:
-      robust:        # no params -> None -> {}
+      push_forward:        # no params -> None -> {}

@@ -22,7 +22,7 @@ from loguru import logger
 
 
 def run_pipeline(
-    stop_step: Literal["load", "validate", "split", "feature"] = "split",
+    stop_step: Literal["load", "validate", "split", "feature", "scale"] = "split",
 ) -> None | pandas.DataFrame | list[Path]:
     """Run pipeline till the stop_step
 
@@ -114,8 +114,13 @@ def run_pipeline(
         transformation_config=transformation_config,
     )
 
-    scaled_features: list[Path] = []
-
+    scaled_features_paths: list[Path] = [
+        feature_scaler.create(train_feature, split="train")[0],
+        feature_scaler.create(val_feature, split="val")[0],
+        feature_scaler.create(test_feature, split="test")[0]
+        ]
+    if stop_step == "scale":
+        return feature_files
 
 if __name__ == "__main__":
     run_pipeline()
