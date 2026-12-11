@@ -45,9 +45,7 @@ transformation_pipelines:
     transformations:
       standard:
         with_mean: false
-      minmax:
-        feature_range: [0, 1]
-  "":
+  "raw":
     cols: ["time", "pm_10"]
     transformations:
       push_forward:        # no params -> None -> {}

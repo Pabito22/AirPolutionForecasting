@@ -183,8 +183,9 @@ class MinMaxFeatureTransformer(BaseFeatureTransformer):
         Returns:
             The fitted transformer (``self``).
         """
+        low, high = self.feature_range
         self.scaler_ = MinMaxScaler(
-            feature_range=self.feature_range, clip=self.clip
+            feature_range=(low,high), clip=self.clip
         ).fit(X)
         self.feature_names_in_ = list(X.columns)
         return self

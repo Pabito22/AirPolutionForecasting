@@ -116,8 +116,8 @@ def run_pipeline(
 
     scaled_features_paths: list[Path] = [
         feature_scaler.create(train_feature, split="train")[0],
-        feature_scaler.create(val_feature, split="val")[0],
-        feature_scaler.create(test_feature, split="test")[0]
+        feature_scaler.apply(val_feature, split="val")[0],
+        feature_scaler.apply(test_feature, split="test")[0]
         ]
     if stop_step == "scale":
         return feature_files
