@@ -123,11 +123,27 @@ class FeatureTransformPipeline:
                 # Returns a DataFrame with the original index and column names.
                 raw = trans.fit_transform(raw)
 
+                #if the step already was used before, add a number to the end!
+                if self.fitted_pipelines_.get((pipe.name, step.name))!=None:
+                    new_step = step.name
+                    stop_condition: bool = False
+                    i: int = 1
+                    while stop_condition == False:
+                        new_step = f"{step.name}_{i}"
+                        # if such a file exists increase the index and continue
+                        if self.fitted_pipelines_.get((pipe.name, new_step))!=None:
+                            i+=1
+                            continue
+                        else:
+                            # such a step does not exist
+                            stop_condition = True
+
+
                 # Keep the fitted transformer for validation/test/inverse_transform.
-                self.fitted_pipelines_[(pipe.name, step.name)] = trans
+                self.fitted_pipelines_[(pipe.name, new_step)] = trans
 
             # Make column names unique across pipes
-            # "time" -> "time_pipe_name1_standard".
+            # "time" -> "time_pipe_name1".
             pieces.append(raw.add_suffix(f"_{pipe.name}"))
 
         # Place all blocks side by side. axis=1 adds columns; the pieces share the
@@ -136,7 +152,6 @@ class FeatureTransformPipeline:
 
         data_path = self._save_data(result, split)
         scaler_paths = self._save_scalers(split)
-        # TODO: figure out a way to save scalers!
 
         return [data_path, *scaler_paths]
 
