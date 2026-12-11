@@ -98,6 +98,16 @@ The exploratory analysis lives in the [notebooks](notebooks/), including how pol
     │   ├── base_feature_creator.py    <- Base for all feature creators.
     │   └── feature_creator.py            <- Feature Creation Orchestrator.
     │
+    ├── featuress_transform         <- Code for scaling and transforming features used for modelling
+    │   ├── __init__.py
+    │   ├── feature_transform_pipeline.py    <- Orchestrator for feature scaling.
+    │   └── feature_transformers.py            <- Feature Scalers and transformers.
+    |
+    ├── models         <- Code for scaling and transforming features used for modelling
+    │   ├── __init__.py
+    │   ├── factory             <- Model Factories
+    │   └── products            <- Defines different models that can be produced by factories. 
+    │
     ├── pipeline.py             <- orchestrator for each of pipeline stepd (load, validate, split,..,predict,..)
     │
     ├── modeling
