@@ -105,7 +105,7 @@ class FeatureTransformPipeline:
         for pipe in self.transformation_config.pipelines:
             # Raw columns of this pipe. Every step reads from this same block,
             # so the steps do NOT depend on each other (parallel, not chained).
-            raw = feature_data[pipe.cols]
+            raw = feature_data[pipe.cols].copy()
 
             for step in pipe.steps:
                 # Fail early on an unknown transformation name from the YAML.
@@ -121,14 +121,14 @@ class FeatureTransformPipeline:
 
                 # Fit on the raw columns and transform them in one go.
                 # Returns a DataFrame with the original index and column names.
-                out = trans.fit_transform(raw)
+                raw = trans.fit_transform(raw)
 
                 # Keep the fitted transformer for validation/test/inverse_transform.
                 self.fitted_pipelines_[(pipe.name, step.name)] = trans
 
-                # Make column names unique across pipes and steps, e.g.
-                # "time" -> "time_pipe_name1_standard".
-                pieces.append(out.add_suffix(f"_{pipe.name}_{step.name}"))
+            # Make column names unique across pipes
+            # "time" -> "time_pipe_name1_standard".
+            pieces.append(raw.add_suffix(f"_{pipe.name}"))
 
         # Place all blocks side by side. axis=1 adds columns; the pieces share the
         # original index, so rows stay aligned.
@@ -181,7 +181,24 @@ class FeatureTransformPipeline:
 
         Each file contains ``{step_name: fitted_transformer}``.
         """
+        paths : list[Path] = []
         # Regroup {(pipe, step): trans} -> {pipe: {step: trans}}.
-        
+        for pipe in self.transformation_config.pipelines:
+            path = self._build_path(split=split, pipe_name=pipe.name)
+            if path.exists():
+                logger.info("Fitted scalers already exist, reusing {}", path)
+                paths.append(path)
+                continue
+            fitted_steps: dict[str, BaseFeatureTransformer] = {}
+            for step in pipe.steps:
+                # get fitted transformer
+                fit_trans = self.fitted_pipelines_.get((pipe.name, step.name))
+                # add fitted step to the dics
+                fitted_steps[step.name]= fit_trans
 
-        return NotImplementedError
+            # thing to dump "pipename": {"step_name": fitted_transformer}
+
+            joblib.dump({pipe.name: fitted_steps}, path)
+
+
+        return paths
