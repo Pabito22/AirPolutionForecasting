@@ -9,8 +9,6 @@ MODELS: dict[str, type[BaseModel]] = {
 }
 
 
-
-
 class ModelFactory:
     """Generate model instances as in config"""
 
