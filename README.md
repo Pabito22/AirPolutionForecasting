@@ -108,8 +108,13 @@ The exploratory analysis lives in the [notebooks](notebooks/), including how pol
     │   ├── model_factory.py             <- Model Factories
     │   ├──base_model.py            <- Defines models API.
     │   └── ...                     <- implementations of various models (SARIMAX, ..)
+    |
+    ├── evaluation         <- Model evaluation utilities
+    │   ├── __init__.py
+    │   ├── error_metrics.py        
+    │   └── model_evaluator.py            <- Evaluates models on the given set.
     │
-    ├── pipeline.py             <- orchestrator for each of pipeline stepd (load, validate, split,..,predict,..)
+    ├── pipeline.py             <- orchestrator for each of pipeline steps (load, validate, split,..,predict,..)
     │
     └── plots.py                <- Code to create visualizations
 ```

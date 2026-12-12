@@ -26,7 +26,6 @@ dependencies = [
     "scikit-learn>=1.9.1",
     "seaborn>=0.13.2",
     "statsmodels>=0.15.0",
-    "tqdm",
     "typer",
 ]
 
@@ -41,7 +40,6 @@ dev = [
     "ruff",
     "types-pyyaml>=6.0.12.20260724",
     "types-seaborn>=0.13.2.20261006",
-    "types-tqdm>=4.70.0.20260805",
 ]
 
 notebook = [
