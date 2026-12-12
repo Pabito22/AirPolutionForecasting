@@ -125,10 +125,14 @@ class FeatureTransformPipeline:
                 f"{self.feature_config.config_hash}."
             )
 
-        if self.feature_config.output_cols != self.transformation_config.output_cols:
+        #is every column a pipe asks for  produced by the feature step?
+        available = set(self.feature_config.output_cols)
+        requested = {c for pipe in self.transformation_config.pipelines for c in pipe.cols}
+        unknown = sorted(requested - available)
+        if unknown:
             raise ValueError(
-                "Feature output configuration does not match the "
-                "input expected by scaling configuration."
+                f"Pipeline columns {unknown} are not produced by feature "
+                f"configuration {self.feature_config.config_hash}."
             )
 
         # Fitted transformers, kept so the same statistics can be applied to
