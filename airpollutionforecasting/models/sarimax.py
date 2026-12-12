@@ -2,6 +2,7 @@
 
 from pathlib import Path
 from typing import Any, Self
+from dataclasses import asdict
 
 import joblib
 import pandas
@@ -9,6 +10,7 @@ from loguru import logger
 from statsmodels.tsa.statespace.sarimax import SARIMAX
 
 from airpollutionforecasting.models.base_model import BaseModel
+from airpollutionforecasting.config import ModelConfig
 
 
 class SarimaxModel(BaseModel):
@@ -20,50 +22,65 @@ class SarimaxModel(BaseModel):
     any history can be used.
 
     Args:
-        horizon: Number of future steps to predict.
-        target: Name of the column to predict (e.g. ``"pm_10"``).
-        order: ARIMA ``(p, d, q)``.
-        seasonal_order: Seasonal ``(P, D, Q, s)``. ``(0, 0, 0, 0)`` disables it.
-            Daily seasonality for hourly data is ``s=24``.
-        trend: statsmodels trend (``None``, ``"c"``, ``"t"``, ``"ct"``).
-        exog_cols: Exogenous columns (e.g. weather). ``None`` means a model
-            without exogenous variables.
-        time_col: Column holding timestamps, used when the data has no
-            DatetimeIndex (e.g. after reading the saved csv files).
-        max_history: In ``predict``, only the last ``max_history`` rows of the
-            history are used. Speeds up prediction on long histories.
-        maxiter: Maximum number of optimizer iterations in ``fit``.
-        enforce_stationarity: Constrain AR parameters to be stationary.
-        enforce_invertibility: Constrain MA parameters to be invertible.
+        model_config: Model configuration. The following values are used:
+
+            - ``pred_horizon``: Number of future steps to predict.
+            - ``max_history``: In ``predict``, only the last ``max_history``
+              rows of the history are used. Speeds up prediction on long
+              histories.
+            - ``params`` (all keys except ``target`` are optional):
+
+              - ``target``: Name of the column to predict (e.g. ``"pm_10"``).
+              - ``order``: ARIMA ``(p, d, q)``.
+              - ``seasonal_order``: Seasonal ``(P, D, Q, s)``.
+                ``(0, 0, 0, 0)`` disables it. Daily seasonality for hourly
+                data is ``s=24``.
+              - ``trend``: statsmodels trend (``None``, ``"c"``, ``"t"``,
+                ``"ct"``).
+              - ``exog_cols``: Exogenous columns (e.g. weather). ``None``
+                means a model without exogenous variables.
+              - ``time_col``: Column holding timestamps, used when the data
+                has no DatetimeIndex (e.g. after reading the saved csv files).
+              - ``maxiter``: Maximum number of optimizer iterations in ``fit``.
+              - ``enforce_stationarity``: Constrain AR parameters to be
+                stationary.
+              - ``enforce_invertibility``: Constrain MA parameters to be
+                invertible.
     """
 
-    def __init__(
-        self,
-        horizon: int,
-        target: str,
-        order: tuple[int, int, int] | list[int] = (1, 0, 0),
-        seasonal_order: tuple[int, int, int, int] | list[int] = (0, 0, 0, 0),
-        trend: str | None = None,
-        exog_cols: list[str] | None = None,
-        time_col: str = "time",
-        max_history: int | None = None,
-        maxiter: int = 50,
-        enforce_stationarity: bool = True,
-        enforce_invertibility: bool = True,
-    ):
-        super().__init__(horizon=horizon, target=target)
+    def __init__(self, model_config: ModelConfig):
+        params = dict(model_config.params)
+
+        try:
+            target = params.pop("target")
+        except KeyError as error:
+            raise ValueError("SARIMAX requires `model.params.target` in the config.") from error
+
+        super().__init__(horizon=model_config.pred_horizon, target=target)
+
+        order = params.pop("order", (1, 0, 0))
+        seasonal_order = params.pop("seasonal_order", (0, 0, 0, 0))
+        exog_cols = params.pop("exog_cols", None)
+
+        self.trend: str | None = params.pop("trend", None)
+        self.time_col: str = params.pop("time_col", "time")
+        self.maxiter: int = params.pop("maxiter", 50)
+        self.enforce_stationarity: bool = params.pop("enforce_stationarity", True)
+        self.enforce_invertibility: bool = params.pop("enforce_invertibility", True)
+        self.model_config = model_config
+
+        # Anything left over is a typo or an unsupported option; fail loudly
+        # instead of silently ignoring it.
+        if params:
+            raise ValueError(f"Unknown SARIMAX params in config: {sorted(params)}")
+
         # YAML gives lists, statsmodels wants tuples.
         p, d, q = order
         sp, sd, sq, s = seasonal_order
         self.order: tuple[int, int, int] = (p, d, q)
         self.seasonal_order: tuple[int, int, int, int] = (sp, sd, sq, s)
-        self.trend = trend
-        self.exog_cols = list(exog_cols) if exog_cols else []
-        self.time_col = time_col
-        self.max_history = max_history
-        self.maxiter = maxiter
-        self.enforce_stationarity = enforce_stationarity
-        self.enforce_invertibility = enforce_invertibility
+        self.exog_cols: list[str] = list(exog_cols) if exog_cols else []
+        self.max_history: int = model_config.max_history
 
         # Set by fit / load.
         self.params_: pandas.Series | None = None
@@ -137,12 +154,12 @@ class SarimaxModel(BaseModel):
         return forecast.to_frame(self.target)
 
     def save(self, path: Path) -> Path:
-        """Save the parameters needed to rebuild the model (joblib)."""
+        """Save the config and fitted parameters needed to rebuild the model (joblib)."""
         self._check_fitted()
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
         payload = {
-            "init": self._init_params(),
+            "config": asdict(self.model_config),  # plain dict, no pickled class
             "params": self.params_,
             "freq": self.freq_,
         }
@@ -152,11 +169,12 @@ class SarimaxModel(BaseModel):
         logger.info("Saved SARIMAX model to {}", path)
         return path
 
+
     @classmethod
     def load(cls, path: Path) -> Self:
         """Load a model saved with ``save``. Only load files you created."""
         payload = joblib.load(path)
-        model = cls(**payload["init"])
+        model = cls(ModelConfig(**payload["config"]))
         model.params_ = payload["params"]
         model.freq_ = payload["freq"]
         return model

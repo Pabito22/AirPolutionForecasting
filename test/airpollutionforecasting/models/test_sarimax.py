@@ -1,9 +1,12 @@
 """Test SARIMAX model."""
 
+from typing import Any
+
 import numpy as np
 import pandas as pd
 import pytest
 
+from airpollutionforecasting.config import ModelConfig  # adjust path
 from airpollutionforecasting.models.sarimax import SarimaxModel  # adjust path
 
 HORIZON = 24
@@ -11,15 +14,27 @@ TARGET = "pm_10_pipe_name1"
 EXOG = "temperature_weather_pipe"
 TIME = "time_raw"
 
-PARAMS = dict(
-    horizon=HORIZON,
+BASE_PARAMS: dict[str, Any] = dict(
     target=TARGET,
     order=[1, 0, 1],
     seasonal_order=[1, 0, 1, 24],
     exog_cols=[EXOG],
     time_col=TIME,
-    max_history=500,
 )
+
+
+def make_config(
+    max_history: int = 500,
+    pred_horizon: int = HORIZON,
+    **param_overrides: Any,
+) -> ModelConfig:
+    """Build a ModelConfig for tests; extra kwargs override/extend ``params``."""
+    return ModelConfig(
+        name="sarimax",
+        max_history=max_history,
+        pred_horizon=pred_horizon,
+        params={**BASE_PARAMS, **param_overrides},
+    )
 
 
 @pytest.fixture(scope="module")
@@ -54,7 +69,56 @@ def future_exog(df):
 @pytest.fixture(scope="module")
 def fitted_model(df) -> SarimaxModel:
     # Fitting is slow, so do it once for the whole module.
-    return SarimaxModel(**PARAMS).fit(df.iloc[:1500])
+    return SarimaxModel(make_config()).fit(df.iloc[:1500])
+
+
+# --- construction from config ------------------------------------------------
+
+
+def test_config_values_are_used():
+    model = SarimaxModel(make_config(max_history=300, pred_horizon=12))
+    assert model.horizon == 12  # adjust if the base class names it differently
+    assert model.max_history == 300
+    assert model.target == TARGET
+    assert model.order == (1, 0, 1)  # lists from YAML become tuples
+    assert model.seasonal_order == (1, 0, 1, 24)
+    assert model.exog_cols == [EXOG]
+
+
+def test_missing_target_raises():
+    cfg = make_config()
+    del cfg.params["target"]
+    with pytest.raises(ValueError, match="target"):
+        SarimaxModel(cfg)
+
+
+def test_unknown_param_raises():
+    with pytest.raises(ValueError, match="seasonal_oder"):
+        SarimaxModel(make_config(seasonal_oder=[1, 0, 1, 24]))
+
+
+def test_horizon_inside_params_raises():
+    # Old config format: horizon must now live at model.pred_horizon.
+    with pytest.raises(ValueError, match="horizon"):
+        SarimaxModel(make_config(horizon=HORIZON))
+
+
+def test_construction_does_not_mutate_config():
+    cfg = make_config()
+    before = dict(cfg.params)
+    SarimaxModel(cfg)
+    assert cfg.params == before
+
+
+@pytest.mark.parametrize("bad", [0, -1, 1.5, True])
+def test_model_config_rejects_bad_window_sizes(bad):
+    with pytest.raises(ValueError, match="positive integer"):
+        make_config(max_history=bad)
+    with pytest.raises(ValueError, match="positive integer"):
+        make_config(pred_horizon=bad)
+
+
+# --- predict / save / load ---------------------------------------------------
 
 
 def test_predict_shape_and_index(fitted_model, history, future_exog):
@@ -96,10 +160,10 @@ def test_predict_wrong_future_exog_length(fitted_model, history, future_exog):
 
 def test_predict_before_fit_raises(history, future_exog):
     with pytest.raises(RuntimeError, match="not fitted"):
-        SarimaxModel(**PARAMS).predict(history, future_exog=future_exog)
+        SarimaxModel(make_config()).predict(history, future_exog=future_exog)
 
 
 def test_fit_with_gap_raises(df):
     gappy = df.iloc[:1500].drop(index=[700])
     with pytest.raises(ValueError, match="regular frequency"):
-        SarimaxModel(**PARAMS).fit(gappy)
+        SarimaxModel(make_config()).fit(gappy)

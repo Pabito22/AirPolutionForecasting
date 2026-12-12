@@ -311,20 +311,36 @@ class ModelConfig(SavedConfigMixin):
 
     Attributes:
         name (str): Key of the model in ``DEFINED_MODELS``, e.g. "sarimax".
+        max_history (int): Maximum number of past time steps the evaluator
+            hands to the model for one prediction.
+        pred_horizon (int): Number of future time steps the model predicts.
         params (dict[str, Any]): Keyword arguments for the model's constructor,
-            e.g. {"horizon": 24, "target": "pm_10_pipe_name1"}.
+            e.g. {"target": "pm_10_pipe_name1", "order": [1, 0, 1]}.
 
     YAML:
         model:
           name: sarimax
+          max_history: 500
+          pred_horizon: 24
           params:
-            horizon: 24
             target: pm_10_pipe_name1
             order: [1, 0, 1]
+            seasonal_order: [1, 0, 1, 24]
+            exog_cols: [temperature_weather_pipe]
+            time_col: time_raw
     """
 
     name: str
+    max_history: int
+    pred_horizon: int
     params: dict[str, Any] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        """Validate the window sizes."""
+        for attr in ("max_history", "pred_horizon"):
+            value = getattr(self, attr)
+            if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+                raise ValueError(f"`model.{attr}` must be a positive integer, got {value!r}.")
 
     @classmethod
     def load_config(cls, config_path: Path = CONFIG_PATH) -> "ModelConfig":
@@ -333,11 +349,16 @@ class ModelConfig(SavedConfigMixin):
             yaml_config: dict[str, Any] = yaml.safe_load(conf_file)
         try:
             raw = yaml_config["model"]
-            instance = cls(name=raw["name"], params=dict(raw.get("params") or {}))
+            instance = cls(
+                name=raw["name"],
+                max_history=raw["max_history"],
+                pred_horizon=raw["pred_horizon"],
+                params=dict(raw.get("params") or {}),
+            )
         except (KeyError, TypeError, AttributeError) as error:
             raise ValueError(
-                "Invalid or incomplete model configuration in YAML "
-                "(expected `model: {name: ..., params: {...}}`)."
+                "Invalid or incomplete model configuration in YAML (expected "
+                "`model: {name: ..., max_history: ..., pred_horizon: ..., params: {...}}`)."
             ) from error
         instance.register_config("model", raw)
         return instance
