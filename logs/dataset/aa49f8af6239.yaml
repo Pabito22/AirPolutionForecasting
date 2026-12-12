@@ -1,0 +1,32 @@
+column_mapping:
+  averageAirPressure: air_pressure
+  averageAirTemp: air_temp
+  averageDewPointTemperature: dew_point_temp
+  averageRelativeHumidity: relative_humidity
+  averageSeaLevelPressure: sea_level_pressure
+  averageWindDirection: wind_direction
+  averageWindSpeed: wind_speed
+  cloud_cover_low (%): cloud_cover
+  mean: pm_10
+  time: time
+column_types:
+  air_pressure: float64
+  air_temp: float64
+  cloud_cover: float64
+  dew_point_temp: float64
+  pm_10: float64
+  relative_humidity: float64
+  sea_level_pressure: float64
+  time: datetime
+  wind_direction: float64
+  wind_speed: float64
+data_split_dates:
+- 2016-01-01 00:00
+- 2023-06-15 23:00
+- 2023-06-16 00:00
+- 2024-06-15 23:00
+- 2024-06-16 00:00
+- 2025-06-15 23:00
+max_date: 2025-06-30 23:00
+min_date: 2016-01-01 00:00
+path: data/cleaned/cleaned_dataset.csv

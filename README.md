@@ -98,12 +98,18 @@ The exploratory analysis lives in the [notebooks](notebooks/), including how pol
     │   ├── base_feature_creator.py    <- Base for all feature creators.
     │   └── feature_creator.py            <- Feature Creation Orchestrator.
     │
-    ├── pipeline.py             <- orchestrator for each of pipeline stepd (load, validate, split,..,predict,..)
-    │
-    ├── modeling
+    ├── featuress_transform         <- Code for scaling and transforming features used for modelling
     │   ├── __init__.py
-    │   ├── predict.py          <- Code to run model inference with trained models
-    │   └── train.py            <- Code to train models
+    │   ├── feature_transform_pipeline.py    <- Orchestrator for feature scaling.
+    │   └── feature_transformers.py            <- Feature Scalers and transformers.
+    |
+    ├── models         <- Code for scaling and transforming features used for modelling
+    │   ├── __init__.py
+    │   ├── model_factory.py             <- Model Factories
+    │   ├──base_model.py            <- Defines models API.
+    │   └── ...                     <- implementations of various models (SARIMAX, ..)
+    │
+    ├── pipeline.py             <- orchestrator for each of pipeline stepd (load, validate, split,..,predict,..)
     │
     └── plots.py                <- Code to create visualizations
 ```

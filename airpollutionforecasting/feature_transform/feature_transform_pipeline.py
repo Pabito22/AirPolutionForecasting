@@ -19,6 +19,8 @@ from airpollutionforecasting.feature_transform.feature_transformers import (
     PushForwardTransformer,
 )
 
+from airpollutionforecasting.utils import scaled_col_name
+
 DEFINED_TRANSFORMATIONS: dict[str, type[BaseFeatureTransformer]] = {
     "min_max": MinMaxFeatureTransformer,
     "standard": StandardFeatureTransformer,
@@ -123,10 +125,16 @@ class FeatureTransformPipeline:
                 f"{self.feature_config.config_hash}."
             )
 
-        if self.feature_config.output_cols != self.transformation_config.output_cols:
+        # is every column a pipe asks for  produced by the feature step?
+        available = set(self.feature_config.output_cols)
+        requested = {
+            c for pipe in self.transformation_config.pipelines for c in pipe.cols
+        }
+        unknown = sorted(requested - available)
+        if unknown:
             raise ValueError(
-                "Feature output configuration does not match the "
-                "input expected by scaling configuration."
+                f"Pipeline columns {unknown} are not produced by feature "
+                f"configuration {self.feature_config.config_hash}."
             )
 
         # Fitted transformers, kept so the same statistics can be applied to
@@ -154,7 +162,7 @@ class FeatureTransformPipeline:
                 self.fitted_pipelines_[(pipe.name, step_key)] = trans
 
             # Make column names unique across pipes: "time" -> "time_pipe_name1".
-            pieces.append(raw.add_suffix(f"{pipe.name}"))
+            pieces.append(raw.rename(columns=lambda c: scaled_col_name(c, pipe.name)))
 
         # Place all blocks side by side. axis=1 adds columns; the pieces share the
         # original index, so rows stay aligned.
@@ -234,7 +242,7 @@ class FeatureTransformPipeline:
             for step_key in self._unique_step_names(pipe):
                 raw = steps[step_key].transform(raw)
 
-            pieces.append(raw.add_suffix(f"_{pipe.name}"))
+            pieces.append(raw.rename(columns=lambda c: scaled_col_name(c, pipe.name)))
 
         result = pandas.concat(pieces, axis=1)
         return [self._save_data(result, split)]

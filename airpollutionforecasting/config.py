@@ -10,6 +10,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
+from airpollutionforecasting.utils import scaled_col_name
+
 
 # Load environment variables from .env file if it exists
 load_dotenv()
@@ -277,7 +279,7 @@ class TransConfigPipes(SavedConfigMixin):
         cols_out: list[str] = []
         for pipe in self.pipelines:
             for col in pipe.cols:
-                name = f"{col}{pipe.name}"
+                name = scaled_col_name(col, pipe.name)
                 if name not in cols_out:
                     cols_out.append(name)
         return cols_out
@@ -300,4 +302,42 @@ class TransConfigPipes(SavedConfigMixin):
         ]
         instance = cls(pipelines=pipelines)
         instance.register_config("transformation_pipelines", raw)
+        return instance
+
+
+@dataclass
+class ModelConfig(SavedConfigMixin):
+    """Configuration of the forecasting model.
+
+    Attributes:
+        name (str): Key of the model in ``DEFINED_MODELS``, e.g. "sarimax".
+        params (dict[str, Any]): Keyword arguments for the model's constructor,
+            e.g. {"horizon": 24, "target": "pm_10_pipe_name1"}.
+
+    YAML:
+        model:
+          name: sarimax
+          params:
+            horizon: 24
+            target: pm_10_pipe_name1
+            order: [1, 0, 1]
+    """
+
+    name: str
+    params: dict[str, Any] = field(default_factory=dict)
+
+    @classmethod
+    def load_config(cls, config_path: Path = CONFIG_PATH) -> "ModelConfig":
+        """Load the model configuration from the YAML file."""
+        with config_path.open("r", encoding="utf-8") as conf_file:
+            yaml_config: dict[str, Any] = yaml.safe_load(conf_file)
+        try:
+            raw = yaml_config["model"]
+            instance = cls(name=raw["name"], params=dict(raw.get("params") or {}))
+        except (KeyError, TypeError, AttributeError) as error:
+            raise ValueError(
+                "Invalid or incomplete model configuration in YAML "
+                "(expected `model: {name: ..., params: {...}}`)."
+            ) from error
+        instance.register_config("model", raw)
         return instance
