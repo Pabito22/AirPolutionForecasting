@@ -8,8 +8,8 @@ from airpollutionforecasting.data import DataLoader, DataValidator
 
 
 def test_data_loader():
-    config = DatasetConfig.from_yaml()
-    validator = DataValidator(dataset_config=config)
+    config = DatasetConfig.load_config()
+    validator = DataValidator(data_config=config)
     loader = DataLoader(config)
 
     loaded_data = loader.load()
@@ -22,4 +22,4 @@ def test_data_loader():
     assert "time" in loaded_data.columns
     assert pandas.api.types.is_datetime64_any_dtype(loaded_data["time"])
 
-    validator.check_issues(loaded_data)
+    validator.validate(loaded_data)

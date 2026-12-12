@@ -25,3 +25,8 @@ def load_data_from_path(
             data[col] = pandas.to_datetime(data[col])
 
     return data
+
+
+def scaled_col_name(col: str, pipe_name: str) -> str:
+    """Name of a column after it went through pipeline ``pipe_name``."""
+    return f"{col}_{pipe_name}"

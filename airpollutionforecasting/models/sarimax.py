@@ -8,7 +8,7 @@ import pandas
 from loguru import logger
 from statsmodels.tsa.statespace.sarimax import SARIMAX
 
-from airpollutionforecasting.models.base_model import BaseModel 
+from airpollutionforecasting.models.base_model import BaseModel
 
 
 class SarimaxModel(BaseModel):
@@ -199,7 +199,13 @@ class SarimaxModel(BaseModel):
                 columns=self.time_col
             )
 
-        freq = self.freq_ if (self.freq_ and not set_freq) else pandas.infer_freq(df.index)
+        if self.freq_ and not set_freq:
+            freq: str | None = self.freq_
+        else:
+            index = pandas.DatetimeIndex(df.index)
+            with pandas.option_context("future.infer_freq_returns_offset", True):
+                inferred: Any = pandas.infer_freq(index)
+            freq = inferred.freqstr if inferred is not None else None
         if freq is None:
             raise ValueError(
                 "Could not infer a regular frequency: the timestamps have gaps "

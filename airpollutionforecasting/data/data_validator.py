@@ -20,7 +20,7 @@ class DataValidator:
         Initialize the DataValidator.
 
         Args:
-            dataset_config (DatasetConfig): Configuration for the dataset.
+            data_config (DatasetConfig): Configuration for the dataset.
         """
         self.dataset_config = data_config
 

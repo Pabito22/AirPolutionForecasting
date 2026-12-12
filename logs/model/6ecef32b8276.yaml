@@ -1,0 +1,17 @@
+name: sarimax
+params:
+  exog_cols:
+  - temperature_weather_pipe
+  horizon: 24
+  max_history: 500
+  order:
+  - 1
+  - 0
+  - 1
+  seasonal_order:
+  - 1
+  - 0
+  - 1
+  - 24
+  target: pm_10_pipe_name1
+  time_col: time_raw

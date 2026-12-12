@@ -19,6 +19,8 @@ from airpollutionforecasting.feature_transform.feature_transformers import (
     PushForwardTransformer,
 )
 
+from airpollutionforecasting.utils import scaled_col_name
+
 DEFINED_TRANSFORMATIONS: dict[str, type[BaseFeatureTransformer]] = {
     "min_max": MinMaxFeatureTransformer,
     "standard": StandardFeatureTransformer,
@@ -154,7 +156,7 @@ class FeatureTransformPipeline:
                 self.fitted_pipelines_[(pipe.name, step_key)] = trans
 
             # Make column names unique across pipes: "time" -> "time_pipe_name1".
-            pieces.append(raw.add_suffix(f"{pipe.name}"))
+            pieces.append(raw.rename(columns=lambda c: scaled_col_name(c, pipe.name)))
 
         # Place all blocks side by side. axis=1 adds columns; the pieces share the
         # original index, so rows stay aligned.
@@ -234,7 +236,7 @@ class FeatureTransformPipeline:
             for step_key in self._unique_step_names(pipe):
                 raw = steps[step_key].transform(raw)
 
-            pieces.append(raw.add_suffix(f"_{pipe.name}"))
+            pieces.append(raw.rename(columns=lambda c: scaled_col_name(c, pipe.name)))
 
         result = pandas.concat(pieces, axis=1)
         return [self._save_data(result, split)]

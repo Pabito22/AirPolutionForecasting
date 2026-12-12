@@ -105,15 +105,11 @@ The exploratory analysis lives in the [notebooks](notebooks/), including how pol
     |
     ├── models         <- Code for scaling and transforming features used for modelling
     │   ├── __init__.py
-    │   ├── factory             <- Model Factories
-    │   └── products            <- Defines different models that can be produced by factories. 
+    │   ├── model_factory.py             <- Model Factories
+    │   ├──base_model.py            <- Defines models API.
+    │   └── ...                     <- implementations of various models (SARIMAX, ..)
     │
     ├── pipeline.py             <- orchestrator for each of pipeline stepd (load, validate, split,..,predict,..)
-    │
-    ├── modeling
-    │   ├── __init__.py
-    │   ├── predict.py          <- Code to run model inference with trained models
-    │   └── train.py            <- Code to train models
     │
     └── plots.py                <- Code to create visualizations
 ```
