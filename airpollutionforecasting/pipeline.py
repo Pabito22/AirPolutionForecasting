@@ -122,6 +122,12 @@ def run_pipeline(
     if stop_step == "scale":
         return scaled_features_paths
 
+    # model = create_model(model_cfg, trans_cfg, feature_cfg, data_cfg)
+    # if model.is_trained():
+    #    model = type(model).load(model_cfg, trans_cfg, feature_cfg, data_cfg)
+    # else:
+    #    model.fit(train).save()
+
 
 if __name__ == "__main__":
     run_pipeline()

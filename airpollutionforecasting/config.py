@@ -344,11 +344,15 @@ class ModelConfig(SavedConfigMixin):
         for attr in ("max_history", "pred_horizon"):
             value = getattr(self, attr)
             if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
-                raise ValueError(f"`model.{attr}` must be a positive integer, got {value!r}.")
+                raise ValueError(
+                    f"`model.{attr}` must be a positive integer, got {value!r}."
+                )
         for attr in ("target_col", "time_col"):
             value = getattr(self, attr)
             if not isinstance(value, str) or not value:
-                raise ValueError(f"`model.{attr}` must be a non-empty string, got {value!r}.")
+                raise ValueError(
+                    f"`model.{attr}` must be a non-empty string, got {value!r}."
+                )
 
     @classmethod
     def load_config(cls, config_path: Path = CONFIG_PATH) -> "ModelConfig":

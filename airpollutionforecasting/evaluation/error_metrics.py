@@ -48,6 +48,7 @@ def r2(y_true: pandas.Series, y_false: pandas.Series) -> float:
     ss_tot = numpy.sum((y_true - numpy.mean(y_true)) ** 2)
     return 1 - ss_res / ss_tot
 
+
 def mape(y_true: pandas.Series, y_false: pandas.Series) -> float:
     """Mean absolute percentage error, in percent.
 
