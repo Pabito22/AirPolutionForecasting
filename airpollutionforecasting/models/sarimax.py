@@ -51,38 +51,28 @@ class SarimaxModel(BaseModel):
     def __init__(self, model_config: ModelConfig):
         params = dict(model_config.params)
 
-        try:
-            target = params.pop("target")
-        except KeyError as error:
-            raise ValueError("SARIMAX requires `model.params.target` in the config.") from error
-
-        super().__init__(horizon=model_config.pred_horizon, target=target)
+        super().__init__(horizon=model_config.pred_horizon, target=model_config.target_col)
+        self.model_config = model_config
+        self.time_col: str = model_config.time_col
+        self.max_history: int = model_config.max_history
 
         order = params.pop("order", (1, 0, 0))
         seasonal_order = params.pop("seasonal_order", (0, 0, 0, 0))
         exog_cols = params.pop("exog_cols", None)
 
         self.trend: str | None = params.pop("trend", None)
-        self.time_col: str = params.pop("time_col", "time")
         self.maxiter: int = params.pop("maxiter", 50)
         self.enforce_stationarity: bool = params.pop("enforce_stationarity", True)
         self.enforce_invertibility: bool = params.pop("enforce_invertibility", True)
-        self.model_config = model_config
 
-        # Anything left over is a typo or an unsupported option; fail loudly
-        # instead of silently ignoring it.
         if params:
             raise ValueError(f"Unknown SARIMAX params in config: {sorted(params)}")
 
-        # YAML gives lists, statsmodels wants tuples.
         p, d, q = order
         sp, sd, sq, s = seasonal_order
-        self.order: tuple[int, int, int] = (p, d, q)
-        self.seasonal_order: tuple[int, int, int, int] = (sp, sd, sq, s)
+        self.order = (p, d, q)
+        self.seasonal_order = (sp, sd, sq, s)
         self.exog_cols: list[str] = list(exog_cols) if exog_cols else []
-        self.max_history: int = model_config.max_history
-
-        # Set by fit / load.
         self.params_: pandas.Series | None = None
         self.freq_: str | None = None
 
