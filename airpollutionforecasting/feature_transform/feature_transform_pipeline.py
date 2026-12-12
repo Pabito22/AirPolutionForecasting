@@ -125,9 +125,11 @@ class FeatureTransformPipeline:
                 f"{self.feature_config.config_hash}."
             )
 
-        #is every column a pipe asks for  produced by the feature step?
+        # is every column a pipe asks for  produced by the feature step?
         available = set(self.feature_config.output_cols)
-        requested = {c for pipe in self.transformation_config.pipelines for c in pipe.cols}
+        requested = {
+            c for pipe in self.transformation_config.pipelines for c in pipe.cols
+        }
         unknown = sorted(requested - available)
         if unknown:
             raise ValueError(

@@ -136,7 +136,9 @@ def test_create_returns_data_and_scaler_paths(
     assert all(p.parent == scaler_dir for p in scaler_paths)
 
 
-def test_create_leaves_no_temp_files(train: pandas.DataFrame, tmp_proj_root: Path) -> None:
+def test_create_leaves_no_temp_files(
+    train: pandas.DataFrame, tmp_proj_root: Path
+) -> None:
     make_pipeline().create(train, "train")
     assert not list(tmp_proj_root.rglob("*.tmp"))
 
