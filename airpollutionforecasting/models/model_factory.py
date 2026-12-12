@@ -14,16 +14,13 @@ def create_model(config: ModelConfig) -> BaseModel:
     """Build an untrained model from ``config``.
 
     Raises:
-        ValueError: If the model name is unknown or the params don't match
-            the model's constructor.
+        ValueError: If the model name is unknown or the model rejects its
+            config (e.g. unknown keys in ``config.params``).
     """
-    if config.name not in DEFINED_MODELS:
+    try:
+        model_cls = DEFINED_MODELS[config.name]
+    except KeyError as error:
         raise ValueError(
             f"Model '{config.name}' is not defined. Defined: {list(DEFINED_MODELS)}"
-        )
-    try:
-        return DEFINED_MODELS[config.name](**config.params)
-    except TypeError as error:  # unknown or missing constructor argument
-        raise ValueError(
-            f"Invalid params for model '{config.name}': {error}"
         ) from error
+    return model_cls(config)
