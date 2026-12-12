@@ -197,3 +197,5 @@ def test_predict_uses_only_max_history(fitted_model, history, future_exog):
         short.predict(history, future_exog=future_exog),
         short.predict(history.iloc[-100:], future_exog=future_exog),
     )
+
+
