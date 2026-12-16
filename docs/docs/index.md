@@ -16,4 +16,5 @@ For full documentation visit [mkdocs.org](https://www.mkdocs.org).
     └── docs/
         ├── index.md                      <- existing landing page
         ├── configuring_pipelines.md      <- new: how to write the YAML
-        └── how_the_code_fits_together.md <- new: architecture
+        ├── how_the_code_fits_together.md <- new: architecture
+        └── evaluation.md                 <- how evaluation of model works.
