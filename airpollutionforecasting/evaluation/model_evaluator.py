@@ -15,7 +15,12 @@ from airpollutionforecasting.config import (
     TransConfigPipes,
 )
 from airpollutionforecasting.evaluation.error_metrics import (
-    mae, mape, mse, r2, rmse, srmse,
+    mae,
+    mape,
+    mse,
+    r2,
+    rmse,
+    srmse,
 )
 
 from airpollutionforecasting.models.model_factory import create_model
@@ -46,8 +51,8 @@ class ModelEvaluator:
         scaled_data: pandas.DataFrame,
         split: str | None = None,
         stride: int = 1,
-    ) -> Path:
-        """Evaluate a trained model on rolling windows and save aggregated metrics.
+    ) -> pandas.DataFrame:
+        """Evaluate a trained model on rolling windows and save all metrics.
 
         Args:
             scaled_data: Scaled data on which the evaluation is made.
@@ -57,8 +62,8 @@ class ModelEvaluator:
                 (the window moves one time step at a time).
 
         Returns:
-            Path to the CSV file with one row per aggregation (mean, median, var)
-            and one column per error metric.
+            DataFrame with one row per evaluation window and one column per
+            error metric. The same data is saved to ``self.path(split)``.
 
         Raises:
             ValueError: If the model with this configuration was not trained before,
@@ -66,6 +71,7 @@ class ModelEvaluator:
 
         Notes:
             The model must have been trained before it can be evaluated.
+            Use ``aggregate`` on the saved file to get mean, median and variance.
         """
         logger.info(f"Evaluating model {self.model_config.name}..")
 
@@ -109,17 +115,27 @@ class ModelEvaluator:
             raise ValueError("Not enough data for even a single evaluation window.")
 
         results = pandas.DataFrame(scores)
-        aggregated_results = results.agg(["mean", "median", "var"])
-
-        logger.info(f"Evaluated {len(results)} windows.")
-        logger.info(f"\n{aggregated_results}")
 
         path = self.path(split)
         path.parent.mkdir(parents=True, exist_ok=True)
-        aggregated_results.to_csv(path)
-        logger.info(f"Evaluation finished! Results saved to {path}")
+        results.to_csv(path, index_label="window")
+        logger.info(f"Evaluation finished! {len(results)} windows saved to {path}")
 
-        return path
+        return results
+
+    @staticmethod
+    def aggregate(path: Path) -> pandas.DataFrame:
+        """Aggregate the metrics saved by ``evaluate``.
+
+        Args:
+            path: Path to the CSV file with per-window metrics.
+
+        Returns:
+            DataFrame with one row per aggregation (mean, median, var)
+            and one column per error metric.
+        """
+        results = pandas.read_csv(path, index_col="window")
+        return results.agg(["mean", "median", "var"])
 
     def path(self, split: str | None = None) -> Path:
         """Unique file path of the evaluation results, derived from all configurations.

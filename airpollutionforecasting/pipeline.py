@@ -11,28 +11,38 @@ from airpollutionforecasting.config import (
     DatasetConfig,
     FeatureConfig,
     TransConfigPipes,
+    ModelConfig,
 )
 from airpollutionforecasting.features.feature_creator import FeatureCreator
 from airpollutionforecasting.feature_transform.feature_transform_pipeline import (
     FeatureTransformPipeline,
 )
 from airpollutionforecasting.utils import load_data_from_path
+from airpollutionforecasting.models.model_factory import create_model
+from airpollutionforecasting.evaluation.model_evaluator import ModelEvaluator
+
 
 from loguru import logger
 
 
 def run_pipeline(
-    stop_step: Literal["load", "validate", "split", "feature", "scale"] = "split",
-) -> None | pandas.DataFrame | list[Path]:
-    """Run pipeline till the stop_step
+    stop_step: Literal[
+        "load", "validate", "split", "feature", "scale", "train", "evaluate"
+    ] = "split",
+) -> None | pandas.DataFrame | Path | list[Path]:
+    """Run pipeline till the stop_step.
 
     Args:
-     stop_step: Allowed values["load", "validate", "split"]
-        load - loads the data
-        validate - validates if the data is clean
-        split - splits data into train, validation and test sets.
+        stop_step: Allowed values:
+            load - loads the data
+            validate - validates if the data is clean
+            split - splits data into train, validation and test sets
+            feature - creates features
+            scale - scales/transforms the features
+            train - trains the model (or loads it if already trained)
+            evaluate - evaluates the model on the train and val sets
 
-    Returns result of the last stop.
+    Returns result of the last step.
     """
     logger.info(f"Running pipeline until {stop_step}...")
 
@@ -122,11 +132,40 @@ def run_pipeline(
     if stop_step == "scale":
         return scaled_features_paths
 
-    # model = create_model(model_cfg, trans_cfg, feature_cfg, data_cfg)
-    # if model.is_trained():
-    #    model = type(model).load(model_cfg, trans_cfg, feature_cfg, data_cfg)
-    # else:
-    #    model.fit(train).save()
+    # 6.Model Training
+
+    # 6. Model Training
+    model_config = ModelConfig.load_config()
+    train_scaled_data = load_data_from_path(
+        scaled_features_paths[0], datetime_cols=[model_config.time_col]
+    )
+    val_scaled_data = load_data_from_path(
+        scaled_features_paths[1], datetime_cols=[model_config.time_col]
+    )
+    model = create_model(
+        model_config, transformation_config, feature_config, data_config
+    )
+    if model.is_trained():
+        model = type(model).load(
+            model_config, transformation_config, feature_config, data_config
+        )
+    else:
+        model.fit(train_scaled_data).save()
+
+    if stop_step == "train":
+        return model.path
+
+    # 7. Evaluate
+    model_evaluator = ModelEvaluator(
+        model_config=model_config,
+        transformation_config=transformation_config,
+        feature_config=feature_config,
+        data_config=data_config,
+    )
+    model_evaluator.evaluate(scaled_data=train_scaled_data, split="train")
+    model_evaluator.evaluate(scaled_data=val_scaled_data, split="val")
+
+    return model_evaluator.path("val")
 
 
 if __name__ == "__main__":
