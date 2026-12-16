@@ -2,10 +2,13 @@
 
 from collections import defaultdict
 from typing import Callable
+from loguru import logger
+from pathlib import Path
 
 import pandas
 
 from airpollutionforecasting.config import (
+    REPORTS_DIR,
     DatasetConfig,
     FeatureConfig,
     ModelConfig,
@@ -14,7 +17,10 @@ from airpollutionforecasting.config import (
 from airpollutionforecasting.evaluation.error_metrics import (
     mae, mape, mse, r2, rmse, srmse,
 )
+
 from airpollutionforecasting.models.model_factory import create_model
+
+EVALUATION_DIR = REPORTS_DIR / "evaluation"
 
 
 class ModelEvaluator:
@@ -39,27 +45,30 @@ class ModelEvaluator:
         self,
         scaled_data: pandas.DataFrame,
         split: str | None = None,
-        stride: int | None = None,
-    ) -> pandas.DataFrame:
-        """Evaluate a trained model on rolling windows and aggregate the metrics.
+        stride: int = 1,
+    ) -> Path:
+        """Evaluate a trained model on rolling windows and save aggregated metrics.
 
         Args:
             scaled_data: Scaled data on which the evaluation is made.
             split: Name of the data split being evaluated (e.g. "val", "test").
-                Currently only informational.
-            stride: Step between consecutive windows. Defaults to the
-                model's max_history (non-overlapping input windows).
+                Used as a prefix of the results file name.
+            stride: Step between consecutive windows. Defaults to 1
+                (the window moves one time step at a time).
 
         Returns:
-            DataFrame with one row per aggregation (mean, median, var) and one
-            column per error metric.
+            Path to the CSV file with one row per aggregation (mean, median, var)
+            and one column per error metric.
 
         Raises:
-            ValueError: If the model with this configuration was not trained before.
+            ValueError: If the model with this configuration was not trained before,
+                or if there is not enough data for a single window.
 
         Notes:
             The model must have been trained before it can be evaluated.
         """
+        logger.info(f"Evaluating model {self.model_config.name}..")
+
         model = create_model(
             model_config=self.model_config,
             transformation_config=self.transformation_config,
@@ -79,7 +88,6 @@ class ModelEvaluator:
         output_length = self.model_config.pred_horizon
         target_col = self.model_config.target_col
         date_col = self.model_config.time_col
-        stride = stride or input_length
 
         data = scaled_data.copy()
         data[date_col] = pandas.to_datetime(data[date_col])
@@ -101,4 +109,38 @@ class ModelEvaluator:
             raise ValueError("Not enough data for even a single evaluation window.")
 
         results = pandas.DataFrame(scores)
-        return results.agg(["mean", "median", "var"])
+        aggregated_results = results.agg(["mean", "median", "var"])
+
+        logger.info(f"Evaluated {len(results)} windows.")
+        logger.info(f"\n{aggregated_results}")
+
+        path = self.path(split)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        aggregated_results.to_csv(path)
+        logger.info(f"Evaluation finished! Results saved to {path}")
+
+        return path
+
+    def path(self, split: str | None = None) -> Path:
+        """Unique file path of the evaluation results, derived from all configurations.
+
+        Format:
+            <split>_<model_name>_<model_hash>_scale_<scale_hash>_feature_<feature_hash>_data_<data_hash>.csv
+        """
+        hashes = {
+            "model": self.model_config.config_hash,
+            "scale": self.transformation_config.config_hash,
+            "feature": self.feature_config.config_hash,
+            "data": self.data_config.config_hash,
+        }
+        missing = [k for k, v in hashes.items() if v is None]
+        if missing:
+            raise ValueError(f"Config(s) without a hash (not registered): {missing}")
+
+        name = (
+            f"{split or 'all'}_{self.model_config.name}_{hashes['model']}"
+            f"_scale_{hashes['scale']}"
+            f"_feature_{hashes['feature']}"
+            f"_data_{hashes['data']}.csv"
+        )
+        return EVALUATION_DIR / name
