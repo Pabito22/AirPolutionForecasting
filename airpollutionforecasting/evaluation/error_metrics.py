@@ -4,22 +4,22 @@ import pandas
 import numpy
 
 
-def mse(y_true: pandas.Series, y_false: pandas.Series) -> float:
+def mse(y_true: pandas.Series, y_pred: pandas.Series) -> float:
     """Mean squared error."""
-    return numpy.sum((y_true - y_false) ** 2) / len(y_true)
+    return numpy.sum((y_true - y_pred) ** 2) / len(y_true)
 
 
-def rmse(y_true: pandas.Series, y_false: pandas.Series) -> float:
+def rmse(y_true: pandas.Series, y_pred: pandas.Series) -> float:
     """Root of mean squared error."""
-    return numpy.sqrt(mse(y_true, y_false))  # fixed: was missing the sum
+    return numpy.sqrt(mse(y_true, y_pred))  # fixed: was missing the sum
 
 
-def mae(y_true: pandas.Series, y_false: pandas.Series) -> float:
+def mae(y_true: pandas.Series, y_pred: pandas.Series) -> float:
     """Mean absolute error."""
-    return numpy.abs(y_true - y_false).sum() / len(y_true)
+    return numpy.abs(y_true - y_pred).sum() / len(y_true)
 
 
-def srmse(y_true: pandas.Series, y_false: pandas.Series) -> float:
+def srmse(y_true: pandas.Series, y_pred: pandas.Series) -> float:
     """Standardized RMSE: RMSE divided by the standard deviation of y_true.
 
     Unitless, so it can be compared across series or datasets with different
@@ -27,10 +27,10 @@ def srmse(y_true: pandas.Series, y_false: pandas.Series) -> float:
     predicting the mean of y_true.
     """
     # ddof=0 (population std) matches the 1/N used in the MSE
-    return rmse(y_true, y_false) / numpy.std(y_true, ddof=0)
+    return rmse(y_true, y_pred) / numpy.std(y_true, ddof=0)
 
 
-def r2(y_true: pandas.Series, y_false: pandas.Series) -> float:
+def r2(y_true: pandas.Series, y_pred: pandas.Series) -> float:
     """Coefficient of determination (R²).
 
     R² = 1 - SS_res / SS_tot, where
@@ -44,12 +44,12 @@ def r2(y_true: pandas.Series, y_false: pandas.Series) -> float:
         0  -> no better than predicting the mean
         <0 -> worse than predicting the mean (possible on out-of-sample data)
     """
-    ss_res = numpy.sum((y_true - y_false) ** 2)
+    ss_res = numpy.sum((y_true - y_pred) ** 2)
     ss_tot = numpy.sum((y_true - numpy.mean(y_true)) ** 2)
     return 1 - ss_res / ss_tot
 
 
-def mape(y_true: pandas.Series, y_false: pandas.Series) -> float:
+def mape(y_true: pandas.Series, y_pred: pandas.Series) -> float:
     """Mean absolute percentage error, in percent.
 
     MAPE = 100 / N * sum(|y_true - y_pred| / |y_true|)
@@ -66,4 +66,4 @@ def mape(y_true: pandas.Series, y_false: pandas.Series) -> float:
         - Only meaningful for strictly positive data on a ratio scale
           (e.g. sales, demand), not for things like temperature in °C.
     """
-    return 100 * numpy.sum(numpy.abs((y_true - y_false) / y_true)) / len(y_true)
+    return 100 * numpy.sum(numpy.abs((y_true - y_pred) / y_true)) / len(y_true)

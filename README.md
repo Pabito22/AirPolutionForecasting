@@ -111,7 +111,7 @@ The exploratory analysis lives in the [notebooks](notebooks/), including how pol
     |
     ├── evaluation         <- Model evaluation utilities
     │   ├── __init__.py
-    │   ├── error_metrics.py        
+    │   ├── error_metrics.py
     │   └── model_evaluator.py            <- Evaluates models on the given set.
     │
     ├── pipeline.py             <- orchestrator for each of pipeline steps (load, validate, split,..,predict,..)
