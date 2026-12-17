@@ -376,3 +376,42 @@ class ModelConfig(SavedConfigMixin):
             ) from error
         instance.register_config("model", raw)
         return instance
+
+@dataclass
+def RaportConfig(SavedConfigMixin):
+    """Raport generating configuration.
+    
+    target_unit(str): Unit of the target, used for plotting purposes.
+    pred_name(str): How to display target name on plots and analysis.
+    truth_name(str): How to display the ground truth of the target on plots and in reports.
+    with_test (bool): Whether to evaluate the test data as well or not. Test split
+    should be used only once at the end.
+    """
+    target_unit:str = r'\mu g / m^3'
+    pred_name: str = r'\hat{PM10}'
+    truth_name: str = r'PM10'
+    with_test: bool = False
+
+    @classmethod
+    def load_config(cls, config_path: Path = CONFIG_PATH) -> "ModelConfig":
+        """Load report configuration from the YAML file."""
+        with config_path.open("r", encoding="utf-8") as conf_file:
+            yaml_config: dict[str, Any] = yaml.safe_load(conf_file)
+        try:
+            raw = yaml_config["raport"]
+            instance = cls(
+                target_unit=raw["target_unit"] if raw["target_unit"] is not None else target_unit ,
+                pred_name=raw["pred_name"] if raw["pred_name"] is not None else pred_name ,
+                truth_name=raw["truth_name"] if raw["truth_name"] is not None else truth_name ,
+                with_test=raw["with_test"] if raw["with_test"] is not None else with_test ,
+            )
+        except (KeyError, TypeError, AttributeError) as error:
+            raise ValueError(
+                "Invalid or incomplete model configuration in YAML (expected "
+                "`model: {name, max_history, pred_horizon, target_col, time_col, params: {...}}`)."
+            ) from error
+        instance.register_config("raport", raw)
+        return instance
+
+
+

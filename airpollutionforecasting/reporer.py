@@ -37,7 +37,9 @@ class Reporter:
 
     def generate(self,split: str,model: BaseModel, model_evaluator:ModelEvaluator,  train_data: pandas.DataFrame, val_data: pandas.DataFrame, test_data: pandas.DataFrame|None = None,
                  )->Path:
-        """Generates Report based on the experiment results."""
+        """Generates Report based on the experiment results.
+        
+        """
 
         logger.info("Generating report.")
 
@@ -60,6 +62,11 @@ class Reporter:
         best_date = filtr.iloc[filtr['rmse'].argmin()]['date']
         best_date = filtr.iloc[filtr['rmse'].argmin()]['date']
         random_date = eval_metrics.iloc[numpy.random.randint(len(eval_metrics))]['date']
+
+        # What this reporter can have as config
+        # units passed to plot forecast
+        # based on what data the report shiould be build (only val or val and train or test)
+
 
 
         history, truth, predict = self._generate_data_to_plot(worse_date, data, model)
