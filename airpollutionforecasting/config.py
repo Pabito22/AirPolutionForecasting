@@ -378,7 +378,7 @@ class ModelConfig(SavedConfigMixin):
         return instance
 
 @dataclass
-def RaportConfig(SavedConfigMixin):
+class RaportConfig(SavedConfigMixin):
     """Raport generating configuration.
     
     target_unit(str): Unit of the target, used for plotting purposes.
@@ -386,11 +386,13 @@ def RaportConfig(SavedConfigMixin):
     truth_name(str): How to display the ground truth of the target on plots and in reports.
     with_test (bool): Whether to evaluate the test data as well or not. Test split
     should be used only once at the end.
+    nr_of_plots_per_split(int): How many plots per each split should appear in the report.
     """
     target_unit:str = r'\mu g / m^3'
     pred_name: str = r'\hat{PM10}'
     truth_name: str = r'PM10'
     with_test: bool = False
+    nr_of_plots_per_split: int = 10
 
     @classmethod
     def load_config(cls, config_path: Path = CONFIG_PATH) -> "ModelConfig":
@@ -400,10 +402,10 @@ def RaportConfig(SavedConfigMixin):
         try:
             raw = yaml_config["raport"]
             instance = cls(
-                target_unit=raw["target_unit"] if raw["target_unit"] is not None else target_unit ,
-                pred_name=raw["pred_name"] if raw["pred_name"] is not None else pred_name ,
-                truth_name=raw["truth_name"] if raw["truth_name"] is not None else truth_name ,
-                with_test=raw["with_test"] if raw["with_test"] is not None else with_test ,
+                target_unit=raw["target_unit"] if raw["target_unit"] is not None else cls.target_unit ,
+                pred_name=raw["pred_name"] if raw["pred_name"] is not None else cls.pred_name ,
+                truth_name=raw["truth_name"] if raw["truth_name"] is not None else cls.truth_name ,
+                with_test=raw["with_test"] if raw["with_test"] is not None else cls.with_test ,
             )
         except (KeyError, TypeError, AttributeError) as error:
             raise ValueError(
