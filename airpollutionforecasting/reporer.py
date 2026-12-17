@@ -67,10 +67,6 @@ class Reporter:
             best_date = filtr.iloc[filtr['rmse'].argmin()]['date']
             random_date = eval_metrics.iloc[numpy.random.randint(len(eval_metrics))]['date']
 
-            # What this reporter can have as config
-            # units passed to plot forecast
-            # based on what data the report shiould be build (only val or val and train or test)
-
 
 
             history, truth, predict = self._generate_data_to_plot(worse_date, data, model)

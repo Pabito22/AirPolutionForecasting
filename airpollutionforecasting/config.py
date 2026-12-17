@@ -406,6 +406,7 @@ class RaportConfig(SavedConfigMixin):
                 pred_name=raw["pred_name"] if raw["pred_name"] is not None else cls.pred_name ,
                 truth_name=raw["truth_name"] if raw["truth_name"] is not None else cls.truth_name ,
                 with_test=raw["with_test"] if raw["with_test"] is not None else cls.with_test ,
+                nr_of_plots_per_split=raw["with_test"] if raw["with_test"] is not None else cls.with_test ,
             )
         except (KeyError, TypeError, AttributeError) as error:
             raise ValueError(
