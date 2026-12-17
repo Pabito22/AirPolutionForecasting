@@ -18,6 +18,7 @@ from airpollutionforecasting.config import (
 from airpollutionforecasting.models.base_model import BaseModel
 from airpollutionforecasting.models.model_factory import create_model
 from airpollutionforecasting.evaluation.model_evaluator import ModelEvaluator
+from airpollutionforecasting.plots import plot_forecast
 
 class Reporter:
     """Generates .md reports based on model results, configs ans plots."""
@@ -60,19 +61,26 @@ class Reporter:
         best_date = filtr.iloc[filtr['rmse'].argmin()]['date']
         random_date = eval_metrics.iloc[numpy.random.randint(len(eval_metrics))]['date']
 
+
+        history, truth, predict = self._generate_data_to_plot(worse_date, data, model)
+        plot_forecast(
+                history, truth, predict,
+                metric_value=eval_metrics["rmse"].max(),
+                metric_unit="scaled units",
+                time_col=self.model_config.time_col,
+                target_col=self.model_config.target_col,
+                save_path=REPORTS_DIR / "figures" / "worst_window.png",
+            )
+        #TODO: if you create many plots in a loop, call plt.close(fig) after saving each one,
+
         
 
-        # take the scaled data based on which u do prediction, 
-        # save the true col, 
-        # take window before and after, put it to the 
-
-        
-
         
 
 
 
-
+        #TODO: make a reverse trandformation on the scaled target so that u plot real and not 
+        # scaled data!
         #TODO: Create GIFS/PLOTS for 10 worst in winter, 10 normal in winter and 10 best in winter
         #TODO: RMSSE to align with other models
         #TODO: put aggregated metrics to .md

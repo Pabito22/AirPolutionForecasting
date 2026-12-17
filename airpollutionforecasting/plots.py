@@ -13,6 +13,15 @@ from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
 
+import matplotlib
+
+matplotlib.use("Agg")  # no GUI needed, we only save figures
+
+
+HISTORY_COLOR = "black"
+TRUTH_COLOR = "#2A9D8F"  # teal
+PREDICTION_COLOR = "#E76F51"  # orange
+
 
 app = typer.Typer()
 
@@ -250,6 +259,83 @@ def draw_timeseries(
         fig.savefig(save_path, dpi=300, bbox_inches="tight")
 
     pyplot.close(fig)  # avoids the duplicate display in Jupyter
+    return fig
+
+
+def plot_forecast(
+    history: pandas.DataFrame,
+    true_future: pandas.DataFrame,
+    prediction: pandas.DataFrame,
+    metric_value: float,
+    metric_unit: str,
+    time_col: str,
+    target_col: str,
+    metric_name: str = "RMSE",
+    save_path: Path | None = None,
+) -> Figure:
+    """Plot the history, the true future and the model's forecast of one window.
+
+    Args:
+        history: Data given to the model (drawn in black).
+        true_future: True values of the forecast period.
+        prediction: Forecast of the model. It uses its own ``time_col`` if it
+            has one, otherwise the time column of ``true_future``.
+        metric_value: Value of the metric for this window, shown in the title.
+        metric_unit: Unit of the metric, e.g. "µg/m³" or "scaled units".
+        time_col: Name of the column with timestamps.
+        target_col: Name of the column that is plotted.
+        metric_name: Name of the metric shown in the title.
+        save_path: If given, the figure is saved there.
+
+    Returns:
+        The matplotlib figure.
+    """
+    # the prediction may be a DataFrame without a time column, so reuse the truth's times
+    pred_times = (
+        prediction[time_col] if time_col in prediction.columns else true_future[time_col]
+    )
+    pred_values = (
+        prediction[target_col]
+        if target_col in prediction.columns
+        else prediction.iloc[:, 0]
+    )
+
+    fig, ax = plt.subplots(figsize=(11, 5))
+
+    ax.plot(
+        history[time_col], history[target_col],
+        color=HISTORY_COLOR, linewidth=1.6, label="History",
+    )
+    ax.plot(
+        true_future[time_col], true_future[target_col],
+        color=TRUTH_COLOR, linewidth=2.2, label="True",
+    )
+    ax.plot(
+        pred_times, pred_values,
+        color=PREDICTION_COLOR, linewidth=2.2, linestyle="--", label="Prediction",
+    )
+
+    # mark where the forecast starts and lightly shade the forecast period
+    origin = history[time_col].iloc[-1]
+    ax.axvline(origin, color="grey", linestyle=":", linewidth=1)
+    ax.axvspan(
+        true_future[time_col].iloc[0], true_future[time_col].iloc[-1],
+        color=TRUTH_COLOR, alpha=0.06,
+    )
+
+    ax.set_title(f"{metric_name}: {metric_value:.3f} {metric_unit}", fontsize=13)
+    ax.set_xlabel("Time")
+    ax.set_ylabel(target_col)
+    ax.grid(alpha=0.25)
+    ax.spines[["top", "right"]].set_visible(False)
+    ax.legend(frameon=False, loc="upper left")
+    fig.autofmt_xdate()
+    fig.tight_layout()
+
+    if save_path is not None:
+        save_path.parent.mkdir(parents=True, exist_ok=True)
+        fig.savefig(save_path, dpi=150)
+
     return fig
 
 
