@@ -1,0 +1,70 @@
+"""Generates reports based on model results and configurations."""
+
+
+from collections import defaultdict
+from typing import Callable
+from loguru import logger
+from pathlib import Path
+
+import pandas, numpy
+
+from airpollutionforecasting.config import (
+    REPORTS_DIR,
+    DatasetConfig,
+    FeatureConfig,
+    ModelConfig,
+    TransConfigPipes,
+)
+from airpollutionforecasting.models.base_model import BaseModel
+from airpollutionforecasting.models.model_factory import create_model
+from airpollutionforecasting.evaluation.model_evaluator import ModelEvaluator
+
+class Reporter:
+    """Generates .md reports based on model results, configs ans plots."""
+
+    def __init__(self,
+            model_config: ModelConfig,
+            transformation_config: TransConfigPipes,
+            feature_config: FeatureConfig,
+            data_config: DatasetConfig,
+        ):
+        """Initialize class."""
+        self.model_config = model_config
+        self.transformation_config = transformation_config
+        self.feature_config = feature_config
+        self.data_config = data_config
+
+    def generate(self,split: str,model: BaseModel, model_evaluator:ModelEvaluator,  train_data: pandas.DataFrame, val_data: pandas.DataFrame, test_data: pandas.DataFrame|None = None,
+                 )->Path:
+        """Generates Report based on the experiment results."""
+
+        logger.info("Generating report.")
+
+        # check if model is fitted already and load it
+        if not model.is_trained():
+            raise ValueError("Model was not fitted before!.")
+
+        # get the path to the evaluated data
+        eval_metrics = pandas.read_csv(ModelEvaluator.path())
+        eval_metrics['date'] = pandas.to_datetime()
+        eval_metrics_agg = ModelEvaluator.aggregate(ModelEvaluator.path())
+
+        worse_date = eval_metrics.iloc[eval_metrics['rmse'].argmax()]['date']
+        # pick the best date with relaitvely huge pm10 values
+        filtr = eval_metrics[eval_metrics[self.model_config.target_col] > 40]
+        best_date = filtr.iloc[filtr['rmse'].argmax()]['date']
+        random_date = eval_metrics.iloc[numpy.random.randint(len(eval_metrics))]
+        
+
+        
+
+        
+
+
+
+
+        #TODO: Create GIFS/PLOTS for 10 worst in winter, 10 normal in winter and 10 best in winter
+        #TODO: RMSSE to align with other models
+        #TODO: put aggregated metrics to .md
+
+        

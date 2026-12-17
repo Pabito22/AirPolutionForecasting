@@ -167,6 +167,8 @@ def run_pipeline(
 
     return model_evaluator.path("val")
 
+    # 8. Generate report.
+
 
 if __name__ == "__main__":
     run_pipeline()

@@ -62,8 +62,15 @@ class ModelEvaluator:
                 (the window moves one time step at a time).
 
         Returns:
-            DataFrame with one row per evaluation window and one column per
-            error metric. The same data is saved to ``self.path(split)``.
+            DataFrame with one row per evaluation window. The same data is
+            saved to ``self.path(split)``. Columns:
+
+            - one column per error metric (named after the metric function,
+              e.g. ``mse``, ``rmse``), holding the score of that window,
+            - ``date``: the timestamp of the last row of the window's model
+              input, i.e. the moment the forecast was made. The forecast
+              (and the scored target) covers the ``pred_horizon`` time steps
+              right after this date.
 
         Raises:
             ValueError: If the model with this configuration was not trained before,
@@ -98,17 +105,20 @@ class ModelEvaluator:
         data = scaled_data.copy()
         data[date_col] = pandas.to_datetime(data[date_col])
         y_true = data[target_col]
-
-        scores: dict[str, list[float]] = defaultdict(list)
+        #TODO: Ensure that u r using right SRMSSE!
+        scores: dict[str, list] = defaultdict(list)
         start = 0
         while start + input_length + output_length <= len(data):
             model_input = data.iloc[start : start + input_length]
+            # save the date right before prediction was made for later purposes
+            prediction_date = model_input[date_col].iloc[-1]
             prediction = model.predict(history=model_input)
             target = y_true.iloc[
                 start + input_length : start + input_length + output_length
             ]
             for metric in self._error_metrics:
                 scores[metric.__name__].append(metric(target, prediction))
+            scores["date"].append(prediction_date)
             start += stride
 
         if not scores:
@@ -132,9 +142,9 @@ class ModelEvaluator:
 
         Returns:
             DataFrame with one row per aggregation (mean, median, var)
-            and one column per error metric.
+            and one column per error metric. The ``date`` column is ignored.
         """
-        results = pandas.read_csv(path, index_col="window")
+        results = pandas.read_csv(path, index_col="window").drop(columns="date")
         return results.agg(["mean", "median", "var"])
 
     def path(self, split: str | None = None) -> Path:
