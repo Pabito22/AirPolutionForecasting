@@ -45,16 +45,26 @@ class Reporter:
             raise ValueError("Model was not fitted before!.")
 
         # get the path to the evaluated data
-        eval_metrics = pandas.read_csv(ModelEvaluator.path())
-        eval_metrics['date'] = pandas.to_datetime()
-        eval_metrics_agg = ModelEvaluator.aggregate(ModelEvaluator.path())
+        eval_path = model_evaluator.path(split)
+        eval_metrics = pandas.read_csv(eval_path)
+        eval_metrics['date'] = pandas.to_datetime(eval_metrics['date'])
+        eval_metrics_agg = ModelEvaluator.aggregate(eval_path)
+
 
         worse_date = eval_metrics.iloc[eval_metrics['rmse'].argmax()]['date']
-        # pick the best date with relaitvely huge pm10 values
-        filtr = eval_metrics[eval_metrics[self.model_config.target_col] > 40]
-        best_date = filtr.iloc[filtr['rmse'].argmax()]['date']
-        random_date = eval_metrics.iloc[numpy.random.randint(len(eval_metrics))]
+        # pick the best date among windows with relatively high pm10 values:
+        # target_mean above the 75th percentile of all windows (75% of windows are lower)
+        threshold = eval_metrics["target_mean"].quantile(0.75)
+        filtr = eval_metrics[eval_metrics["target_mean"] > threshold]
+        best_date = filtr.iloc[filtr['rmse'].argmin()]['date']
+        best_date = filtr.iloc[filtr['rmse'].argmin()]['date']
+        random_date = eval_metrics.iloc[numpy.random.randint(len(eval_metrics))]['date']
+
         
+
+        # take the scaled data based on which u do prediction, 
+        # save the true col, 
+        # take window before and after, put it to the 
 
         
 
@@ -67,4 +77,15 @@ class Reporter:
         #TODO: RMSSE to align with other models
         #TODO: put aggregated metrics to .md
 
+    
+    def _generate_data_to_plot(self, date: pandas.DatetimeIndex, 
+                               data_for_prediction: pandas.DataFrame, model: BaseModel)-> tuple[pandas.DataFrame]:
+        """Generate data for latter plotting.
         
+        Returns: history, target_true, target_prediction."""
+
+        history = data_for_prediction[data_for_prediction[self.model_config.time_col]<=date].iloc[-self.model_config.max_history:]
+        predict = model.predict(history=history)
+        truth = data_for_prediction[data_for_prediction[self.model_config.time_col]>date].iloc[:self.model_config.pred_horizon]
+
+        return history, truth, predict

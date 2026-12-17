@@ -71,6 +71,10 @@ class ModelEvaluator:
               input, i.e. the moment the forecast was made. The forecast
               (and the scored target) covers the ``pred_horizon`` time steps
               right after this date.
+            - ``target_mean``: the mean of the true target values in the
+              forecast window (the ``pred_horizon`` steps after ``date``),
+              in scaled units. It is only a descriptor of the window, not a
+              metric, and is ignored by ``aggregate``.
 
         Raises:
             ValueError: If the model with this configuration was not trained before,
@@ -119,6 +123,7 @@ class ModelEvaluator:
             for metric in self._error_metrics:
                 scores[metric.__name__].append(metric(target, prediction))
             scores["date"].append(prediction_date)
+            scores["target_mean"].append(target.mean())  # mean true value in the forecast window
             start += stride
 
         if not scores:
@@ -142,9 +147,9 @@ class ModelEvaluator:
 
         Returns:
             DataFrame with one row per aggregation (mean, median, var)
-            and one column per error metric. The ``date`` column is ignored.
+            and one column per error metric. The ``date, target_mean`` columns are ignored.
         """
-        results = pandas.read_csv(path, index_col="window").drop(columns="date")
+        results = pandas.read_csv(path, index_col="window").drop(columns=["date", "target_mean"])
         return results.agg(["mean", "median", "var"])
 
     def path(self, split: str | None = None) -> Path:
